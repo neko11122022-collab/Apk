@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RISEUP</string>
+    <string name="app_tagline">Wake Up. Level Up.</string>
+
+    <!-- Navigation -->
+    <string name="nav_clock">Clock</string>
+    <string name="nav_alarms">Alarms</string>
+    <string name="nav_routine">Routine</string>
+    <string name="nav_sounds">Sounds</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Home Clock -->
+    <string name="myanmar_time_label">Myanmar Standard Time</string>
+    <string name="local_time_label">Local Time</string>
+    <string name="next_alarm_label">Next Alarm</string>
+    <string name="no_upcoming_alarm">No upcoming alarm</string>
+    <string name="open_world_clock">World Clock</string>
+    <string name="open_motivation">Motivation</string>
+    <string name="daily_spark">Daily Motivation</string>
+
+    <!-- Alarms -->
+    <string name="alarms_title">Smart Alarms</string>
+    <string name="add_alarm">Add Alarm</string>
+    <string name="edit_alarm">Edit Alarm</string>
+    <string name="delete_alarm">Delete</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="alarm_label_hint">Alarm label</string>
+    <string name="repeat_days">Repeat</string>
+    <string name="one_time_alarm">Once</string>
+    <string name="every_day">Every day</string>
+    <string name="weekdays">Weekdays</string>
+    <string name="weekends">Weekends</string>
+    <string name="motivation_message">Motivation message</string>
+    <string name="alarm_sound">Alarm sound</string>
+    <string name="snooze_duration">Snooze</string>
+    <string name="snooze">Snooze</string>
+    <string name="dismiss">Dismiss</string>
+    <string name="no_alarms_title">No alarms scheduled</string>
+    <string name="no_alarms_desc">Tap + to create your first smart alarm with motivation and custom audio.</string>
+    <string name="vibrate_with_alarm">Vibrate</string>
+
+    <!-- Motivation -->
+    <string name="motivation_title">Motivation</string>
+    <string name="add_quote">Add Personal Message</string>
+    <string name="quote_text_hint">Write your own morning message</string>
+    <string name="author_hint">Author or source (optional)</string>
+    <string name="filter_all">All</string>
+    <string name="filter_english">English</string>
+    <string name="filter_myanmar">Myanmar</string>
+    <string name="filter_personal">Personal</string>
+
+    <!-- Routine -->
+    <string name="routine_title">Morning Routine</string>
+    <string name="add_task">Add Task</string>
+    <string name="task_title_hint">Task title</string>
+    <string name="task_reminder_time">Reminder time</string>
+    <string name="daily_progress">Daily Progress</string>
+    <string name="no_tasks_title">Build your morning flow</string>
+    <string name="no_tasks_desc">Add simple daily habits with optional reminders to level up each morning.</string>
+
+    <!-- Sound Library -->
+    <string name="sounds_title">Sound Library</string>
+    <string name="built_in_sounds">Built-in Tones</string>
+    <string name="imported_sounds">Imported Audio</string>
+    <string name="import_audio">Import Audio</string>
+    <string name="selected_default">Default</string>
+    <string name="set_default">Use</string>
+    <string name="preview">Preview</string>
+    <string name="stop_preview">Stop</string>
+    <string name="vibration_test">Test Vibration</string>
+
+    <!-- World Clock -->
+    <string name="world_clock_title">World Clock</string>
+    <string name="search_cities_hint">Search cities or timezones</string>
+    <string name="device_timezone">Device Timezone</string>
+    <string name="add_city">Add City</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="language">Language</string>
+    <string name="appearance">Appearance</string>
+    <string name="dark_mode">AMOLED Dark</string>
+    <string name="light_mode">Light Mode</string>
+    <string name="time_format">Time Format</string>
+    <string name="format_24h">24-hour</string>
+    <string name="format_12h">12-hour</string>
+    <string name="alarm_volume">Alarm Volume</string>
+    <string name="vibration">Vibration</string>
+    <string name="notifications">Notifications</string>
+    <string name="test_volume">Test Volume</string>
+    <string name="permissions_title">Alarm Reliability &amp; Permissions</string>
+    <string name="perm_exact_alarm">Exact Alarms (Android 12+)</string>
+    <string name="perm_exact_alarm_desc">Required so alarms ring on the exact second even in Doze mode.</string>
+    <string name="perm_notifications">Notifications (Android 13+)</string>
+    <string name="perm_notifications_desc">Required to display alarm controls, motivational alerts, and routine reminders.</string>
+    <string name="perm_full_screen">Full-Screen Alarm (Android 14+)</string>
+    <string name="perm_full_screen_desc">Allows the wake-up screen to appear over the lock screen.</string>
+    <string name="perm_battery">Battery Optimization</string>
+    <string name="perm_battery_desc">Exempting RISEUP reduces the chance of OEM battery savers stopping alarms.</string>
+    <string name="status_granted">Allowed</string>
+    <string name="status_action_needed">Action needed</string>
+    <string name="grant">Allow</string>
+    <string name="open_settings">Open Settings</string>
+
+    <!-- Notification Channels -->
+    <string name="channel_alarm_name">Smart Alarms</string>
+    <string name="channel_alarm_desc">High-priority full-screen alarm alerts with audio and motivation.</string>
+    <string name="channel_routine_name">Morning Routine Reminders</string>
+    <string name="channel_routine_desc">Daily scheduled reminders for your morning routine habits.</string>
+</resources>

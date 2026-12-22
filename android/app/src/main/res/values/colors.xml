@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="amoled_black">#FF000000</color>
+    <color name="electric_blue">#FF0A84FF</color>
+    <color name="electric_blue_bright">#FF38BDF8</color>
+    <color name="surface_glass">#FF111216</color>
+</resources>

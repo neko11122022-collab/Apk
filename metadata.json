@@ -1,0 +1,6 @@
+{
+  "name": "RISEUP Smart Alarm — Android Project",
+  "description": "Complete native Android (Kotlin, Jetpack Compose, Material 3, Room, DataStore, AlarmManager) project source explorer and downloader for RISEUP (com.riseup.smartalarm).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
