@@ -414,7 +414,7 @@ fun SettingsScreen(
                     PermissionRow(
                         title = stringResource(R.string.perm_exact_alarm),
                         desc = stringResource(R.string.perm_exact_alarm_desc),
-                        granted = permissionStatus.exactAlarmsGranted,
+                        granted = permissionStatus.canScheduleExactAlarms,
                         onGrant = { PermissionHelper.openExactAlarmSettings(context) }
                     )
                     PermissionRow(
@@ -426,13 +426,13 @@ fun SettingsScreen(
                     PermissionRow(
                         title = stringResource(R.string.perm_full_screen),
                         desc = stringResource(R.string.perm_full_screen_desc),
-                        granted = permissionStatus.fullScreenIntentGranted,
+                        granted = permissionStatus.canUseFullScreenIntent,
                         onGrant = { PermissionHelper.openFullScreenIntentSettings(context) }
                     )
                     PermissionRow(
                         title = stringResource(R.string.perm_battery),
                         desc = stringResource(R.string.perm_battery_desc),
-                        granted = permissionStatus.batteryOptimizationIgnored,
+                        granted = permissionStatus.ignoringBatteryOptimizations,
                         onGrant = { PermissionHelper.openBatteryOptimizationSettings(context) }
                     )
                 }
