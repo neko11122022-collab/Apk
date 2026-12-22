@@ -3,14 +3,18 @@
     <string name="app_name">RISEUP</string>
     <string name="app_tagline">Wake Up. Level Up.</string>
 
-    <!-- Navigation -->
+    <!-- 4-Tab Bottom Navigation -->
     <string name="nav_clock">Clock</string>
-    <string name="nav_alarms">Alarms</string>
-    <string name="nav_routine">Routine</string>
-    <string name="nav_sounds">Sounds</string>
-    <string name="nav_settings">Settings</string>
+    <string name="nav_alarms">Alarm</string>
+    <string name="nav_timer">Timer</string>
+    <string name="nav_stopwatch">Stopwatch</string>
 
-    <!-- Home Clock -->
+    <!-- Clock & World Clock -->
+    <string name="clock_face_digital">Digital</string>
+    <string name="clock_face_swiss">Classic Swiss</string>
+    <string name="clock_face_electric">Minimal Electric</string>
+    <string name="clock_face_chrono">Chronograph</string>
+    <string name="clock_face_radial">Radial Night</string>
     <string name="myanmar_time_label">Myanmar Standard Time</string>
     <string name="local_time_label">Local Time</string>
     <string name="next_alarm_label">Next Alarm</string>
@@ -18,9 +22,14 @@
     <string name="open_world_clock">World Clock</string>
     <string name="open_motivation">Motivation</string>
     <string name="daily_spark">Daily Motivation</string>
+    <string name="world_clock_title">World Clock</string>
+    <string name="search_cities_hint">Search cities or timezones</string>
+    <string name="device_timezone">Device Timezone</string>
+    <string name="add_city">Add City</string>
+    <string name="remove_city">Remove</string>
 
     <!-- Alarms -->
-    <string name="alarms_title">Smart Alarms</string>
+    <string name="alarms_title">Alarm</string>
     <string name="add_alarm">Add Alarm</string>
     <string name="edit_alarm">Edit Alarm</string>
     <string name="delete_alarm">Delete</string>
@@ -33,13 +42,33 @@
     <string name="weekdays">Weekdays</string>
     <string name="weekends">Weekends</string>
     <string name="motivation_message">Motivation message</string>
-    <string name="alarm_sound">Alarm sound</string>
+    <string name="alarm_sound">Alarm Sound</string>
+    <string name="no_custom_sound_hint">No custom audio yet. Import an MP3, M4A, WAV, AAC, or MP4 in Settings.</string>
+    <string name="open_sound_settings">Add Custom Audio</string>
     <string name="snooze_duration">Snooze</string>
     <string name="snooze">Snooze</string>
     <string name="dismiss">Dismiss</string>
     <string name="no_alarms_title">No alarms scheduled</string>
-    <string name="no_alarms_desc">Tap + to create your first smart alarm with motivation and custom audio.</string>
+    <string name="no_alarms_desc">Tap + to create a smart alarm with your own audio and motivation.</string>
     <string name="vibrate_with_alarm">Vibrate</string>
+
+    <!-- Timer -->
+    <string name="timer_title">Timer</string>
+    <string name="timer_label_hint">Timer label</string>
+    <string name="timer_start">Start</string>
+    <string name="timer_pause">Pause</string>
+    <string name="timer_resume">Resume</string>
+    <string name="timer_reset">Reset</string>
+    <string name="timer_done">Time is up</string>
+    <string name="timer_sound">Sound</string>
+    <string name="timer_stop">Stop</string>
+
+    <!-- Stopwatch -->
+    <string name="stopwatch_title">Stopwatch</string>
+    <string name="stopwatch_lap">Lap</string>
+    <string name="stopwatch_best">Best</string>
+    <string name="stopwatch_slowest">Slowest</string>
+    <string name="stopwatch_empty">Tap Start to begin timing. Tap Lap to record splits.</string>
 
     <!-- Motivation -->
     <string name="motivation_title">Motivation</string>
@@ -60,25 +89,12 @@
     <string name="no_tasks_title">Build your morning flow</string>
     <string name="no_tasks_desc">Add simple daily habits with optional reminders to level up each morning.</string>
 
-    <!-- Sound Library -->
-    <string name="sounds_title">Sound Library</string>
-    <string name="built_in_sounds">Built-in Tones</string>
-    <string name="imported_sounds">Imported Audio</string>
-    <string name="import_audio">Import Audio</string>
-    <string name="selected_default">Default</string>
-    <string name="set_default">Use</string>
-    <string name="preview">Preview</string>
-    <string name="stop_preview">Stop</string>
-    <string name="vibration_test">Test Vibration</string>
-
-    <!-- World Clock -->
-    <string name="world_clock_title">World Clock</string>
-    <string name="search_cities_hint">Search cities or timezones</string>
-    <string name="device_timezone">Device Timezone</string>
-    <string name="add_city">Add City</string>
-
-    <!-- Settings -->
+    <!-- Unified Settings & Custom Audio / Editor -->
     <string name="settings_title">Settings</string>
+    <string name="section_general">General</string>
+    <string name="section_alarm_sound">Alarm Sound</string>
+    <string name="section_audio_editor">Audio Editor</string>
+    <string name="section_about">About</string>
     <string name="language">Language</string>
     <string name="appearance">Appearance</string>
     <string name="dark_mode">AMOLED Dark</string>
@@ -86,15 +102,34 @@
     <string name="time_format">Time Format</string>
     <string name="format_24h">24-hour</string>
     <string name="format_12h">12-hour</string>
+    <string name="haptic_feedback">Haptic Feedback</string>
     <string name="alarm_volume">Alarm Volume</string>
     <string name="vibration">Vibration</string>
     <string name="notifications">Notifications</string>
-    <string name="test_volume">Test Volume</string>
+    <string name="import_audio">Import Audio</string>
+    <string name="import_mp4">Convert MP4 to MP3</string>
+    <string name="selected_default">Default</string>
+    <string name="set_default">Use</string>
+    <string name="preview">Preview</string>
+    <string name="pause_preview">Pause</string>
+    <string name="stop_preview">Stop</string>
+    <string name="edit_trim">Trim</string>
+    <string name="audio_editor_title">Audio Editor</string>
+    <string name="trim_start">Start</string>
+    <string name="trim_end">End</string>
+    <string name="preview_selection">Play Selection</string>
+    <string name="save_trimmed_mp3">Save as MP3</string>
+    <string name="output_name_hint">Saved audio name</string>
+    <string name="processing_audio">Extracting &amp; encoding MP3…</string>
+    <string name="privacy_policy">Privacy Policy</string>
+    <string name="privacy_policy_body">RISEUP stores all alarms, timers, custom audio files, and preferences locally on your device. No audio files, personal data, or schedules are uploaded to external servers.</string>
+    <string name="app_info">App Information</string>
+    <string name="version_label">Version</string>
     <string name="permissions_title">Alarm Reliability &amp; Permissions</string>
     <string name="perm_exact_alarm">Exact Alarms (Android 12+)</string>
     <string name="perm_exact_alarm_desc">Required so alarms ring on the exact second even in Doze mode.</string>
     <string name="perm_notifications">Notifications (Android 13+)</string>
-    <string name="perm_notifications_desc">Required to display alarm controls, motivational alerts, and routine reminders.</string>
+    <string name="perm_notifications_desc">Required to display alarm controls, timer alerts, and routine reminders.</string>
     <string name="perm_full_screen">Full-Screen Alarm (Android 14+)</string>
     <string name="perm_full_screen_desc">Allows the wake-up screen to appear over the lock screen.</string>
     <string name="perm_battery">Battery Optimization</string>
@@ -102,11 +137,12 @@
     <string name="status_granted">Allowed</string>
     <string name="status_action_needed">Action needed</string>
     <string name="grant">Allow</string>
-    <string name="open_settings">Open Settings</string>
 
     <!-- Notification Channels -->
     <string name="channel_alarm_name">Smart Alarms</string>
-    <string name="channel_alarm_desc">High-priority full-screen alarm alerts with audio and motivation.</string>
+    <string name="channel_alarm_desc">High-priority full-screen alarm alerts with custom audio and motivation.</string>
+    <string name="channel_timer_name">Countdown Timer</string>
+    <string name="channel_timer_desc">Background countdown status and completion notifications.</string>
     <string name="channel_routine_name">Morning Routine Reminders</string>
     <string name="channel_routine_desc">Daily scheduled reminders for your morning routine habits.</string>
 </resources>

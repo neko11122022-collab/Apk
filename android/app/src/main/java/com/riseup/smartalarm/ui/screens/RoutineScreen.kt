@@ -59,6 +59,7 @@ fun RoutineScreen(
     settings: UserSettings,
     tasks: List<RoutineTaskEntity>,
     completedTaskIds: List<Long>,
+    onBack: (() -> Unit)? = null,
     onAddTask: (title: String, reminderEnabled: Boolean, hour: Int, minute: Int) -> Unit,
     onToggleCompleted: (taskId: Long, completed: Boolean) -> Unit,
     onDeleteTask: (RoutineTaskEntity) -> Unit
@@ -79,6 +80,7 @@ fun RoutineScreen(
         ScreenHeader(
             title = stringResource(R.string.routine_title),
             subtitle = "$completedCount / ${tasks.size} completed today",
+            onBack = onBack,
             trailing = {
                 FloatingActionButton(
                     onClick = { showAddDialog = true },

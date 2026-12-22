@@ -62,7 +62,8 @@ fun AlarmEditorDialog(
     quotes: List<MotivationQuoteEntity>,
     sounds: List<SoundItemEntity>,
     onDismiss: () -> Unit,
-    onSave: (AlarmEntity) -> Unit
+    onSave: (AlarmEntity) -> Unit,
+    onOpenSoundSettings: () -> Unit
 ) {
     val tokens = LocalGlassTokens.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -233,42 +234,70 @@ fun AlarmEditorDialog(
                 }
             }
 
-            // Sound Picker List
+            // Custom Alarm Audio Picker (user-imported files only)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = stringResource(R.string.alarm_sound),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = tokens.secondaryText
-                )
-                sounds.take(6).forEach { sound ->
-                    val selected = sound.uri == selectedSoundUri
-                    Row(
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.alarm_sound),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = tokens.secondaryText
+                    )
+                    TextButton(onClick = onOpenSoundSettings) {
+                        Text(stringResource(R.string.open_sound_settings), color = tokens.accent)
+                    }
+                }
+                if (sounds.isEmpty()) {
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(if (selected) tokens.accentSoft else tokens.cardFill)
-                            .border(1.dp, if (selected) tokens.accent else tokens.cardBorder, RoundedCornerShape(14.dp))
-                            .clickable {
-                                selectedSoundUri = sound.uri
-                                selectedSoundName = sound.title
-                            }
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                            .background(tokens.cardFill)
+                            .border(1.dp, tokens.cardBorder, RoundedCornerShape(14.dp))
+                            .clickable(onClick = onOpenSoundSettings)
+                            .padding(horizontal = 14.dp, vertical = 14.dp)
                     ) {
                         Text(
-                            text = sound.title,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            text = stringResource(R.string.no_custom_sound_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = tokens.secondaryText
                         )
-                        if (selected) {
+                    }
+                } else {
+                    sounds.forEach { sound ->
+                        val selected = sound.uri == selectedSoundUri
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (selected) tokens.accentSoft else tokens.cardFill)
+                                .border(1.dp, if (selected) tokens.accent else tokens.cardBorder, RoundedCornerShape(14.dp))
+                                .clickable {
+                                    selectedSoundUri = sound.uri
+                                    selectedSoundName = sound.title
+                                }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
-                                text = "Selected",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = tokens.accent
+                                text = sound.title,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
                             )
+                            if (selected) {
+                                Text(
+                                    text = stringResource(R.string.selected_default),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = tokens.accent
+                                )
+                            }
                         }
                     }
                 }

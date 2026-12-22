@@ -7,6 +7,7 @@ import com.riseup.smartalarm.RiseUpApplication
 import com.riseup.smartalarm.domain.AlarmScheduleCalculator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.ZoneId
 
@@ -54,6 +55,20 @@ class BootReceiver : BroadcastReceiver() {
             val routineReminders = app.repository.getTasksWithReminders()
             for (task in routineReminders) {
                 scheduler.scheduleRoutineReminder(task)
+            }
+
+            // Restore active countdown timer if still pending after reboot
+            val settings = app.repository.settings.first()
+            if (settings.timerIsRunning && settings.timerEndEpochMillis > now) {
+                scheduler.scheduleTimerCompletion(
+                    endEpochMillis = settings.timerEndEpochMillis,
+                    label = settings.timerLabel,
+                    soundEnabled = settings.timerSoundEnabled,
+                    soundUri = settings.defaultSoundUri,
+                    vibrate = settings.timerVibrateEnabled
+                )
+            } else if (settings.timerIsRunning && settings.timerEndEpochMillis <= now) {
+                app.repository.clearTimerState()
             }
         }
     }

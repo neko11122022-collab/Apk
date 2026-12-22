@@ -13,8 +13,8 @@ data class AlarmEntity(
     val isEnabled: Boolean = true,
     val vibrate: Boolean = true,
     val snoozeMinutes: Int = 9,
-    val soundUri: String = "builtin://horizon_pulse",
-    val soundName: String = "Horizon Pulse",
+    val soundUri: String = "",
+    val soundName: String = "No audio selected",
     val motivationQuoteId: Long? = null,
     val nextTriggerMillis: Long = 0L,
     val createdAt: Long = System.currentTimeMillis()

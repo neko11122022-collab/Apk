@@ -179,6 +179,56 @@ class AlarmScheduler(private val context: Context) {
         }
     }
 
+    fun scheduleTimerCompletion(
+        endEpochMillis: Long,
+        label: String,
+        soundEnabled: Boolean,
+        soundUri: String,
+        vibrate: Boolean
+    ): ScheduleOutcome {
+        val intent = Intent(context, com.riseup.smartalarm.timer.TimerReceiver::class.java).apply {
+            action = com.riseup.smartalarm.timer.TimerConstants.ACTION_TIMER_COMPLETE
+            putExtra(com.riseup.smartalarm.timer.TimerConstants.EXTRA_TIMER_LABEL, label)
+            putExtra(com.riseup.smartalarm.timer.TimerConstants.EXTRA_TIMER_SOUND_ENABLED, soundEnabled)
+            putExtra(com.riseup.smartalarm.timer.TimerConstants.EXTRA_TIMER_SOUND_URI, soundUri)
+            putExtra(com.riseup.smartalarm.timer.TimerConstants.EXTRA_TIMER_VIBRATE, vibrate)
+        }
+        val pi = PendingIntent.getBroadcast(
+            context,
+            com.riseup.smartalarm.timer.TimerConstants.TIMER_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            alarmManager.canScheduleExactAlarms()
+        } else true
+        return runCatching {
+            if (canExact) {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endEpochMillis, pi)
+                ScheduleOutcome.SCHEDULED_EXACT
+            } else {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endEpochMillis, pi)
+                ScheduleOutcome.SCHEDULED_INEXACT_FALLBACK
+            }
+        }.getOrDefault(ScheduleOutcome.FAILED)
+    }
+
+    fun cancelTimerCompletion() {
+        val intent = Intent(context, com.riseup.smartalarm.timer.TimerReceiver::class.java).apply {
+            action = com.riseup.smartalarm.timer.TimerConstants.ACTION_TIMER_COMPLETE
+        }
+        val pi = PendingIntent.getBroadcast(
+            context,
+            com.riseup.smartalarm.timer.TimerConstants.TIMER_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (pi != null) {
+            alarmManager.cancel(pi)
+            pi.cancel()
+        }
+    }
+
     private fun snoozeRequestCode(alarmId: Long): Int = 200_000 + alarmId.toInt()
     private fun routineRequestCode(taskId: Long): Int = 300_000 + taskId.toInt()
 

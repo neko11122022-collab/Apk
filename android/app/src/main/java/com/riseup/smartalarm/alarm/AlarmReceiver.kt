@@ -18,7 +18,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val alarmId = intent.getLongExtra(AlarmConstants.EXTRA_ALARM_ID, -1L)
         val label = intent.getStringExtra(AlarmConstants.EXTRA_ALARM_LABEL).orEmpty()
         val quoteText = intent.getStringExtra(AlarmConstants.EXTRA_QUOTE_TEXT).orEmpty()
-        val soundUri = intent.getStringExtra(AlarmConstants.EXTRA_SOUND_URI) ?: "builtin://horizon_pulse"
+        val soundUri = intent.getStringExtra(AlarmConstants.EXTRA_SOUND_URI).orEmpty()
         val vibrate = intent.getBooleanExtra(AlarmConstants.EXTRA_VIBRATE, true)
         val snoozeMinutes = intent.getIntExtra(AlarmConstants.EXTRA_SNOOZE_MINUTES, 9)
         val isSnooze = intent.getBooleanExtra(AlarmConstants.EXTRA_IS_SNOOZE, false)

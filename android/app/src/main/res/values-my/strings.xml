@@ -3,14 +3,18 @@
     <string name="app_name">RISEUP</string>
     <string name="app_tagline">နိုးထပါ။ တိုးတက်ပါ။</string>
 
-    <!-- Navigation -->
+    <!-- 4-Tab Bottom Navigation -->
     <string name="nav_clock">နာရီ</string>
     <string name="nav_alarms">နှိုးစက်</string>
-    <string name="nav_routine">လုပ်ငန်းစဉ်</string>
-    <string name="nav_sounds">အသံများ</string>
-    <string name="nav_settings">ဆက်တင်</string>
+    <string name="nav_timer">တိုင်မာ</string>
+    <string name="nav_stopwatch">ရပ်တန့်နာရီ</string>
 
-    <!-- Home Clock -->
+    <!-- Clock & World Clock -->
+    <string name="clock_face_digital">ဒစ်ဂျစ်တယ်</string>
+    <string name="clock_face_swiss">ကလပ်စစ်</string>
+    <string name="clock_face_electric">မီနီမယ်</string>
+    <string name="clock_face_chrono">ခရိုနိုဂရပ်</string>
+    <string name="clock_face_radial">ညနာရီ</string>
     <string name="myanmar_time_label">မြန်မာစံတော်ချိန်</string>
     <string name="local_time_label">လက်ရှိဒေသစံတော်ချိန်</string>
     <string name="next_alarm_label">နောက်လာမည့်နှိုးစက်</string>
@@ -18,9 +22,14 @@
     <string name="open_world_clock">ကမ္ဘာ့နာရီ</string>
     <string name="open_motivation">စိတ်ဓာတ်ခွန်အား</string>
     <string name="daily_spark">နေ့စဉ်ခွန်အားပေးစကား</string>
+    <string name="world_clock_title">ကမ္ဘာ့နာရီ</string>
+    <string name="search_cities_hint">မြို့ သို့မဟုတ် အချိန်ဇုန် ရှာဖွေပါ</string>
+    <string name="device_timezone">စက်၏အချိန်ဇုန်</string>
+    <string name="add_city">မြို့ထည့်ရန်</string>
+    <string name="remove_city">ဖယ်ရှားရန်</string>
 
     <!-- Alarms -->
-    <string name="alarms_title">စမတ်နှိုးစက်များ</string>
+    <string name="alarms_title">နှိုးစက်</string>
     <string name="add_alarm">နှိုးစက်ထည့်ရန်</string>
     <string name="edit_alarm">နှိုးစက်ပြင်ရန်</string>
     <string name="delete_alarm">ဖျက်ရန်</string>
@@ -34,12 +43,32 @@
     <string name="weekends">ရုံးပိတ်ရက်များ</string>
     <string name="motivation_message">ခွန်အားပေးစာသား</string>
     <string name="alarm_sound">နှိုးစက်အသံ</string>
+    <string name="no_custom_sound_hint">ကိုယ်ပိုင်အသံ မထည့်ရသေးပါ။ ဆက်တင်တွင် MP3, M4A, WAV, AAC သို့မဟုတ် MP4 ထည့်ပါ။</string>
+    <string name="open_sound_settings">ကိုယ်ပိုင်အသံထည့်ရန်</string>
     <string name="snooze_duration">ခဏရပ်</string>
     <string name="snooze">ခဏရပ်မည်</string>
     <string name="dismiss">ပိတ်မည်</string>
     <string name="no_alarms_title">နှိုးစက် မရှိသေးပါ</string>
-    <string name="no_alarms_desc">ခွန်အားပေးစာသားနှင့် နှစ်သက်ရာအသံဖြင့် နှိုးစက်အသစ်ဖန်တီးရန် + ကိုနှိပ်ပါ။</string>
+    <string name="no_alarms_desc">ကိုယ်ပိုင်အသံနှင့် ခွန်အားပေးစာသားဖြင့် နှိုးစက်ဖန်တီးရန် + ကိုနှိပ်ပါ။</string>
     <string name="vibrate_with_alarm">တုန်ခါမှု</string>
+
+    <!-- Timer -->
+    <string name="timer_title">တိုင်မာ</string>
+    <string name="timer_label_hint">တိုင်မာအမည်</string>
+    <string name="timer_start">စတင်</string>
+    <string name="timer_pause">ခေတ္တရပ်</string>
+    <string name="timer_resume">ဆက်လုပ်</string>
+    <string name="timer_reset">ပြန်စ</string>
+    <string name="timer_done">အချိန်ပြည့်ပါပြီ</string>
+    <string name="timer_sound">အသံ</string>
+    <string name="timer_stop">ရပ်ရန်</string>
+
+    <!-- Stopwatch -->
+    <string name="stopwatch_title">ရပ်တန့်နာရီ</string>
+    <string name="stopwatch_lap">မှတ်တမ်း</string>
+    <string name="stopwatch_best">အမြန်ဆုံး</string>
+    <string name="stopwatch_slowest">အနှေးဆုံး</string>
+    <string name="stopwatch_empty">အချိန်မှတ်ရန် စတင် ကိုနှိပ်ပါ။ မှတ်တမ်းယူရန် မှတ်တမ်း ကိုနှိပ်ပါ။</string>
 
     <!-- Motivation -->
     <string name="motivation_title">စိတ်ဓာတ်ခွန်အား</string>
@@ -60,25 +89,12 @@
     <string name="no_tasks_title">မနက်ခင်းအလေ့အကျင့် တည်ဆောက်ပါ</string>
     <string name="no_tasks_desc">နေ့တိုင်းတိုးတက်စေရန် သတိပေးချိန်ပါသော လုပ်ငန်းစဉ်များထည့်ပါ။</string>
 
-    <!-- Sound Library -->
-    <string name="sounds_title">အသံစာကြည့်တိုက်</string>
-    <string name="built_in_sounds">ပါဝင်ပြီးအသံများ</string>
-    <string name="imported_sounds">ထည့်သွင်းထားသောအသံများ</string>
-    <string name="import_audio">အသံဖိုင်ထည့်ရန်</string>
-    <string name="selected_default">မူလ</string>
-    <string name="set_default">ရွေးရန်</string>
-    <string name="preview">နားထောင်ရန်</string>
-    <string name="stop_preview">ရပ်ရန်</string>
-    <string name="vibration_test">တုန်ခါမှုစမ်းရန်</string>
-
-    <!-- World Clock -->
-    <string name="world_clock_title">ကမ္ဘာ့နာရီ</string>
-    <string name="search_cities_hint">မြို့ သို့မဟုတ် အချိန်ဇုန် ရှာဖွေပါ</string>
-    <string name="device_timezone">စက်၏အချိန်ဇုန်</string>
-    <string name="add_city">မြို့ထည့်ရန်</string>
-
-    <!-- Settings -->
+    <!-- Unified Settings & Custom Audio / Editor -->
     <string name="settings_title">ဆက်တင်များ</string>
+    <string name="section_general">အထွေထွေ</string>
+    <string name="section_alarm_sound">နှိုးစက်အသံ</string>
+    <string name="section_audio_editor">အသံတည်းဖြတ်ရန်</string>
+    <string name="section_about">အက်ပ်အကြောင်း</string>
     <string name="language">ဘာသာစကား</string>
     <string name="appearance">အသွင်အပြင်</string>
     <string name="dark_mode">AMOLED အမဲ</string>
@@ -86,15 +102,34 @@
     <string name="time_format">အချိန်ပုံစံ</string>
     <string name="format_24h">၂၄ နာရီ</string>
     <string name="format_12h">၁၂ နာရီ</string>
+    <string name="haptic_feedback">တုန်ခါတုံ့ပြန်မှု</string>
     <string name="alarm_volume">နှိုးစက်အသံအကျယ်</string>
     <string name="vibration">တုန်ခါမှု</string>
     <string name="notifications">အသိပေးချက်များ</string>
-    <string name="test_volume">အသံစမ်းရန်</string>
+    <string name="import_audio">အသံဖိုင်ထည့်ရန်</string>
+    <string name="import_mp4">MP4 မှ MP3 ပြောင်းရန်</string>
+    <string name="selected_default">မူလ</string>
+    <string name="set_default">ရွေးရန်</string>
+    <string name="preview">နားထောင်ရန်</string>
+    <string name="pause_preview">ခေတ္တရပ်</string>
+    <string name="stop_preview">ရပ်ရန်</string>
+    <string name="edit_trim">ဖြတ်ညှပ်</string>
+    <string name="audio_editor_title">အသံတည်းဖြတ်ကိရိယာ</string>
+    <string name="trim_start">အစ</string>
+    <string name="trim_end">အဆုံး</string>
+    <string name="preview_selection">ရွေးထားသည့်အပိုင်းဖွင့်ရန်</string>
+    <string name="save_trimmed_mp3">MP3 အဖြစ်သိမ်းရန်</string>
+    <string name="output_name_hint">သိမ်းမည့်အသံအမည်</string>
+    <string name="processing_audio">MP3 ထုတ်ယူပြောင်းလဲနေပါသည်…</string>
+    <string name="privacy_policy">ကိုယ်ရေးလုံခြုံမှုမူဝါဒ</string>
+    <string name="privacy_policy_body">RISEUP သည် နှိုးစက်၊ တိုင်မာ၊ ကိုယ်ပိုင်အသံဖိုင်နှင့် ဆက်တင်အားလုံးကို သင့်ဖုန်းအတွင်း၌သာ သိမ်းဆည်းပါသည်။ မည်သည့်ဒေတာမျှ အပြင်ဆာဗာသို့ မပို့ပါ။</string>
+    <string name="app_info">အက်ပ်အချက်အလက်</string>
+    <string name="version_label">ဗားရှင်း</string>
     <string name="permissions_title">နှိုးစက်တိကျမှုနှင့် ခွင့်ပြုချက်များ</string>
     <string name="perm_exact_alarm">အချိန်တိကျနှိုးစက် (Android 12+)</string>
     <string name="perm_exact_alarm_desc">Doze mode တွင်ပင် သတ်မှတ်ချိန်အတိအကျမြည်စေရန် လိုအပ်ပါသည်။</string>
     <string name="perm_notifications">အသိပေးချက် (Android 13+)</string>
-    <string name="perm_notifications_desc">နှိုးစက်ခလုတ်များနှင့် ခွန်အားပေးစာသားများပြသရန် လိုအပ်ပါသည်။</string>
+    <string name="perm_notifications_desc">နှိုးစက်ခလုတ်၊ တိုင်မာနှင့် သတိပေးချက်များပြသရန် လိုအပ်ပါသည်။</string>
     <string name="perm_full_screen">မျက်နှာပြင်အပြည့်နှိုးစက် (Android 14+)</string>
     <string name="perm_full_screen_desc">လော့ခ်ချထားချိန်တွင် နှိုးစက်မျက်နှာပြင်ပေါ်လာစေရန် ခွင့်ပြုပါ။</string>
     <string name="perm_battery">ဘက်ထရီကန့်သတ်မှု</string>
@@ -102,11 +137,12 @@
     <string name="status_granted">ခွင့်ပြုပြီး</string>
     <string name="status_action_needed">ခွင့်ပြုရန်လို</string>
     <string name="grant">ခွင့်ပြုမည်</string>
-    <string name="open_settings">ဆက်တင်ဖွင့်မည်</string>
 
     <!-- Notification Channels -->
     <string name="channel_alarm_name">စမတ်နှိုးစက်များ</string>
-    <string name="channel_alarm_desc">အသံနှင့် ခွန်အားပေးစာသားပါသော ဦးစားပေးမြင့်နှိုးစက်အသိပေးချက်များ။</string>
+    <string name="channel_alarm_desc">ကိုယ်ပိုင်အသံနှင့် ခွန်အားပေးစာသားပါသော နှိုးစက်အသိပေးချက်များ။</string>
+    <string name="channel_timer_name">တိုင်မာ</string>
+    <string name="channel_timer_desc">နောက်ခံတိုင်မာ ရေတွက်မှုနှင့် အချိန်ပြည့်အသိပေးချက်များ။</string>
     <string name="channel_routine_name">မနက်ခင်းလုပ်ငန်းစဉ်သတိပေးချက်</string>
     <string name="channel_routine_desc">နေ့စဉ်မနက်ခင်းအလေ့အကျင့်များအတွက် သတိပေးချက်များ။</string>
 </resources>

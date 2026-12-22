@@ -2,14 +2,14 @@ package com.riseup.smartalarm.ui.navigation
 
 enum class RiseUpTab {
     CLOCK,
-    ALARMS,
-    ROUTINE,
-    SOUNDS,
-    SETTINGS
+    ALARM,
+    TIMER,
+    STOPWATCH
 }
 
 enum class RiseUpOverlay {
     NONE,
-    WORLD_CLOCK,
-    MOTIVATION
+    SETTINGS,
+    MOTIVATION,
+    ROUTINE
 }

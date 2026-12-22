@@ -13,6 +13,7 @@ import com.riseup.smartalarm.R
 object NotificationHelper {
 
     const val CHANNEL_ALARM_ID = "riseup_alarm_channel_v1"
+    const val CHANNEL_TIMER_ID = "riseup_timer_channel_v1"
     const val CHANNEL_ROUTINE_ID = "riseup_routine_channel_v1"
     const val ALARM_NOTIFICATION_ID = 4101
 
@@ -31,6 +32,17 @@ object NotificationHelper {
             setSound(null, null)   // Handled explicitly by AlarmAudioPlayer with USAGE_ALARM
         }
 
+        val timerChannel = NotificationChannel(
+            CHANNEL_TIMER_ID,
+            context.getString(R.string.channel_timer_name),
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = context.getString(R.string.channel_timer_desc)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            enableVibration(false)
+            setSound(null, null)
+        }
+
         val routineChannel = NotificationChannel(
             CHANNEL_ROUTINE_ID,
             context.getString(R.string.channel_routine_name),
@@ -40,6 +52,7 @@ object NotificationHelper {
         }
 
         manager.createNotificationChannel(alarmChannel)
+        manager.createNotificationChannel(timerChannel)
         manager.createNotificationChannel(routineChannel)
     }
 
@@ -114,6 +127,79 @@ object NotificationHelper {
             .setFullScreenIntent(fullScreenPendingIntent, true)
             .addAction(0, context.getString(R.string.snooze), snoozePendingIntent)
             .addAction(0, context.getString(R.string.dismiss), dismissPendingIntent)
+            .build()
+    }
+
+    fun buildTimerRunningNotification(
+        context: Context,
+        label: String,
+        formattedRemaining: String
+    ): Notification {
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(AlarmConstants.EXTRA_OPEN_TAB, "timer")
+        }
+        val openPi = PendingIntent.getActivity(
+            context,
+            com.riseup.smartalarm.timer.TimerConstants.TIMER_REQUEST_CODE + 1,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val stopIntent = Intent(context, com.riseup.smartalarm.timer.TimerReceiver::class.java).apply {
+            action = com.riseup.smartalarm.timer.TimerConstants.ACTION_TIMER_STOP
+        }
+        val stopPi = PendingIntent.getBroadcast(
+            context,
+            com.riseup.smartalarm.timer.TimerConstants.TIMER_REQUEST_CODE + 2,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val title = label.ifBlank { context.getString(R.string.timer_title) }
+        return NotificationCompat.Builder(context, CHANNEL_TIMER_ID)
+            .setSmallIcon(R.drawable.ic_alarm_notification)
+            .setContentTitle(title)
+            .setContentText(formattedRemaining)
+            .setOnlyAlertOnce(true)
+            .setOngoing(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setContentIntent(openPi)
+            .addAction(0, context.getString(R.string.timer_stop), stopPi)
+            .build()
+    }
+
+    fun buildTimerDoneNotification(context: Context, label: String): Notification {
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(AlarmConstants.EXTRA_OPEN_TAB, "timer")
+        }
+        val openPi = PendingIntent.getActivity(
+            context,
+            com.riseup.smartalarm.timer.TimerConstants.TIMER_REQUEST_CODE + 3,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val stopIntent = Intent(context, com.riseup.smartalarm.timer.TimerReceiver::class.java).apply {
+            action = com.riseup.smartalarm.timer.TimerConstants.ACTION_TIMER_STOP
+        }
+        val stopPi = PendingIntent.getBroadcast(
+            context,
+            com.riseup.smartalarm.timer.TimerConstants.TIMER_REQUEST_CODE + 4,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val title = label.ifBlank { context.getString(R.string.timer_title) }
+        return NotificationCompat.Builder(context, CHANNEL_TIMER_ID)
+            .setSmallIcon(R.drawable.ic_alarm_notification)
+            .setContentTitle(title)
+            .setContentText(context.getString(R.string.timer_done))
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .setContentIntent(openPi)
+            .addAction(0, context.getString(R.string.timer_stop), stopPi)
             .build()
     }
 

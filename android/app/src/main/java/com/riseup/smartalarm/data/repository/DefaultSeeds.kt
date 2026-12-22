@@ -6,38 +6,8 @@ import com.riseup.smartalarm.data.local.entity.SoundItemEntity
 
 object DefaultSeeds {
 
-    val builtInSounds: List<SoundItemEntity> = listOf(
-        SoundItemEntity(
-            uri = "builtin://horizon_pulse",
-            title = "Horizon Pulse",
-            subtitle = "Crisp rising blue-chord tone",
-            isBuiltIn = true
-        ),
-        SoundItemEntity(
-            uri = "builtin://morning_beacon",
-            title = "Morning Beacon",
-            subtitle = "Clear alternating chime",
-            isBuiltIn = true
-        ),
-        SoundItemEntity(
-            uri = "builtin://zen_glass",
-            title = "Zen Glass",
-            subtitle = "Soft harmonic wake wave",
-            isBuiltIn = true
-        ),
-        SoundItemEntity(
-            uri = "builtin://solar_strike",
-            title = "Solar Strike",
-            subtitle = "High-energy sharp alarm",
-            isBuiltIn = true
-        ),
-        SoundItemEntity(
-            uri = "system://default_alarm",
-            title = "Device Default Alarm",
-            subtitle = "Android system ringtone",
-            isBuiltIn = true
-        )
-    )
+    // Custom audio only: no preset sample alarm sounds bundled.
+    val builtInSounds: List<SoundItemEntity> = emptyList()
 
     val motivationQuotes: List<MotivationQuoteEntity> = listOf(
         MotivationQuoteEntity(

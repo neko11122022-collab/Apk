@@ -32,9 +32,7 @@ class RiseUpRepository(
         routineDao.observeCompletedTaskIdsForDate(dateIso)
 
     suspend fun ensureSeeded() {
-        if (soundDao.count() == 0) {
-            soundDao.insertAll(DefaultSeeds.builtInSounds)
-        }
+        soundDao.deleteLegacyBuiltInSounds()
         if (motivationDao.count() == 0) {
             motivationDao.insertAll(DefaultSeeds.motivationQuotes)
         }
@@ -113,13 +111,13 @@ class RiseUpRepository(
         }
     }
 
-    // Sounds
-    suspend fun addImportedSound(uri: String, title: String) {
+    // Sounds (Custom user audio only)
+    suspend fun addCustomSound(uri: String, title: String, subtitle: String = "Custom audio file") {
         soundDao.insert(
             SoundItemEntity(
                 uri = uri,
                 title = title,
-                subtitle = "Imported audio file",
+                subtitle = subtitle,
                 isBuiltIn = false
             )
         )
@@ -136,9 +134,32 @@ class RiseUpRepository(
     suspend fun setDarkMode(enabled: Boolean) = settingsDataStore.setDarkMode(enabled)
     suspend fun set24HourFormat(enabled: Boolean) = settingsDataStore.set24HourFormat(enabled)
     suspend fun setVibrationEnabled(enabled: Boolean) = settingsDataStore.setVibrationEnabled(enabled)
+    suspend fun setHapticsEnabled(enabled: Boolean) = settingsDataStore.setHapticsEnabled(enabled)
     suspend fun setNotificationsEnabled(enabled: Boolean) = settingsDataStore.setNotificationsEnabled(enabled)
     suspend fun setAlarmVolume(volume: Float) = settingsDataStore.setAlarmVolume(volume)
     suspend fun setDefaultSnoozeMinutes(minutes: Int) = settingsDataStore.setDefaultSnoozeMinutes(minutes)
     suspend fun setDefaultSound(uri: String, name: String) = settingsDataStore.setDefaultSound(uri, name)
+    suspend fun setClockFaceStyle(style: String) = settingsDataStore.setClockFaceStyle(style)
     suspend fun toggleWorldCity(cityId: String) = settingsDataStore.toggleWorldCity(cityId)
+
+    // Timer persistence
+    suspend fun saveTimerState(
+        endEpochMillis: Long,
+        remainingMillis: Long,
+        totalMillis: Long,
+        label: String,
+        isRunning: Boolean,
+        soundEnabled: Boolean,
+        vibrateEnabled: Boolean
+    ) = settingsDataStore.saveTimerState(
+        endEpochMillis = endEpochMillis,
+        remainingMillis = remainingMillis,
+        totalMillis = totalMillis,
+        label = label,
+        isRunning = isRunning,
+        soundEnabled = soundEnabled,
+        vibrateEnabled = vibrateEnabled
+    )
+
+    suspend fun clearTimerState() = settingsDataStore.clearTimerState()
 }

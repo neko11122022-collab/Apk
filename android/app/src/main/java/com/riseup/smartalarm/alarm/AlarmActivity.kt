@@ -75,7 +75,7 @@ class AlarmActivity : ComponentActivity() {
         val label = intent.getStringExtra(AlarmConstants.EXTRA_ALARM_LABEL).orEmpty()
         val initialQuote = intent.getStringExtra(AlarmConstants.EXTRA_QUOTE_TEXT).orEmpty()
         val snoozeMinutes = intent.getIntExtra(AlarmConstants.EXTRA_SNOOZE_MINUTES, 9)
-        val soundUri = intent.getStringExtra(AlarmConstants.EXTRA_SOUND_URI) ?: "builtin://horizon_pulse"
+        val soundUri = intent.getStringExtra(AlarmConstants.EXTRA_SOUND_URI).orEmpty()
         val vibrate = intent.getBooleanExtra(AlarmConstants.EXTRA_VIBRATE, true)
 
         setContent {

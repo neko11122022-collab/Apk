@@ -23,7 +23,9 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -37,8 +39,9 @@ import com.riseup.smartalarm.ui.screens.HomeClockScreen
 import com.riseup.smartalarm.ui.screens.MotivationScreen
 import com.riseup.smartalarm.ui.screens.RoutineScreen
 import com.riseup.smartalarm.ui.screens.SettingsScreen
-import com.riseup.smartalarm.ui.screens.SoundLibraryScreen
-import com.riseup.smartalarm.ui.screens.WorldClockScreen
+import com.riseup.smartalarm.ui.screens.SplashScreen
+import com.riseup.smartalarm.ui.screens.StopwatchScreen
+import com.riseup.smartalarm.ui.screens.TimerScreen
 import com.riseup.smartalarm.ui.theme.LocalGlassTokens
 import com.riseup.smartalarm.ui.theme.RiseUpTheme
 import com.riseup.smartalarm.viewmodel.MainViewModel
@@ -57,15 +60,25 @@ class MainActivity : AppCompatActivity() {
             val vm: MainViewModel = viewModel()
             mainViewModel = vm
             val settings by vm.settings.collectAsStateWithLifecycle()
+            var showSplash by remember { mutableStateOf(savedInstanceState == null && initialTab == null) }
 
             LaunchedEffect(initialTab) {
-                if (initialTab == "routine") {
-                    vm.selectTab(RiseUpTab.ROUTINE)
+                when (initialTab) {
+                    "clock" -> vm.selectTab(RiseUpTab.CLOCK)
+                    "alarm" -> vm.selectTab(RiseUpTab.ALARM)
+                    "timer" -> vm.selectTab(RiseUpTab.TIMER)
+                    "stopwatch" -> vm.selectTab(RiseUpTab.STOPWATCH)
+                    "routine" -> vm.openOverlay(RiseUpOverlay.ROUTINE)
+                    "settings" -> vm.openOverlay(RiseUpOverlay.SETTINGS)
                 }
             }
 
             RiseUpTheme(darkTheme = settings.isDarkMode) {
-                RiseUpAppRoot(viewModel = vm)
+                if (showSplash) {
+                    SplashScreen(onFinished = { showSplash = false })
+                } else {
+                    RiseUpAppRoot(viewModel = vm)
+                }
             }
         }
     }
@@ -87,9 +100,19 @@ private fun RiseUpAppRoot(viewModel: MainViewModel) {
     val sounds by viewModel.sounds.collectAsStateWithLifecycle()
     val currentTab by viewModel.currentTab.collectAsStateWithLifecycle()
     val overlay by viewModel.overlay.collectAsStateWithLifecycle()
-    val previewingUri by viewModel.previewingUri.collectAsStateWithLifecycle()
     val permissionStatus by viewModel.permissionStatus.collectAsStateWithLifecycle()
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
+
+    val timerState by viewModel.timerState.collectAsStateWithLifecycle()
+    val stopwatchState by viewModel.stopwatchState.collectAsStateWithLifecycle()
+
+    val previewActiveUri by viewModel.previewActiveUri.collectAsStateWithLifecycle()
+    val previewIsPlaying by viewModel.previewIsPlaying.collectAsStateWithLifecycle()
+    val previewPositionMs by viewModel.previewPositionMs.collectAsStateWithLifecycle()
+    val previewDurationMs by viewModel.previewDurationMs.collectAsStateWithLifecycle()
+    val audioProcessing by viewModel.audioProcessing.collectAsStateWithLifecycle()
+    val audioProgress by viewModel.audioProgress.collectAsStateWithLifecycle()
+    val audioError by viewModel.audioError.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -131,10 +154,42 @@ private fun RiseUpAppRoot(viewModel: MainViewModel) {
                 label = "riseup_screen_transition"
             ) { (activeOverlay, tab) ->
                 when (activeOverlay) {
-                    RiseUpOverlay.WORLD_CLOCK -> WorldClockScreen(
+                    RiseUpOverlay.SETTINGS -> SettingsScreen(
                         settings = settings,
+                        sounds = sounds,
+                        permissionStatus = permissionStatus,
+                        previewActiveUri = previewActiveUri,
+                        previewIsPlaying = previewIsPlaying,
+                        previewPositionMs = previewPositionMs,
+                        previewDurationMs = previewDurationMs,
+                        audioProcessing = audioProcessing,
+                        audioProgress = audioProgress,
+                        audioError = audioError,
                         onBack = { viewModel.closeOverlay() },
-                        onToggleCity = { viewModel.toggleWorldCity(it) }
+                        onLanguageChange = { viewModel.setLanguage(it) },
+                        onDarkModeChange = { viewModel.setDarkMode(it) },
+                        on24HourChange = { viewModel.set24HourFormat(it) },
+                        onHapticsChange = { viewModel.setHapticsEnabled(it) },
+                        onVibrationChange = { viewModel.setVibrationEnabled(it) },
+                        onNotificationsChange = { viewModel.setNotificationsEnabled(it) },
+                        onVolumeChange = { viewModel.setAlarmVolume(it) },
+                        onPlayPausePreview = { viewModel.playPausePreview(it) },
+                        onPlayRegionPreview = { uri, sMs, eMs -> viewModel.playRegionPreview(uri, sMs, eMs) },
+                        onPausePreview = { viewModel.pausePreview() },
+                        onStopPreview = { viewModel.stopPreview() },
+                        onSeekPreview = { viewModel.seekPreview(it) },
+                        onSetDefaultSound = { viewModel.setDefaultSound(it) },
+                        onDeleteSound = { viewModel.deleteCustomSound(it) },
+                        onImportDirectAudio = { uri, name -> viewModel.importDirectAudio(uri, name) },
+                        onSaveTrimmedMp3 = { uri, name, sMs, eMs ->
+                            viewModel.saveTrimmedOrConvertedMp3(uri, name, sMs, eMs)
+                        },
+                        onClearAudioError = { viewModel.clearAudioError() },
+                        onRequestNotificationPermission = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        }
                     )
 
                     RiseUpOverlay.MOTIVATION -> MotivationScreen(
@@ -145,64 +200,61 @@ private fun RiseUpAppRoot(viewModel: MainViewModel) {
                         onDeleteQuote = { viewModel.deleteQuote(it) }
                     )
 
+                    RiseUpOverlay.ROUTINE -> RoutineScreen(
+                        settings = settings,
+                        tasks = tasks,
+                        completedTaskIds = completedTodayIds,
+                        onBack = { viewModel.closeOverlay() },
+                        onAddTask = { title, reminderEnabled, h, m ->
+                            viewModel.addRoutineTask(title, reminderEnabled, h, m)
+                        },
+                        onToggleCompleted = { id, done -> viewModel.toggleTaskCompleted(id, done) },
+                        onDeleteTask = { viewModel.deleteRoutineTask(it) }
+                    )
+
                     RiseUpOverlay.NONE -> when (tab) {
                         RiseUpTab.CLOCK -> HomeClockScreen(
                             settings = settings,
                             alarms = alarms,
-                            quotes = quotes,
-                            onOpenWorldClock = { viewModel.openOverlay(RiseUpOverlay.WORLD_CLOCK) },
-                            onOpenMotivation = { viewModel.openOverlay(RiseUpOverlay.MOTIVATION) },
-                            onOpenAlarms = { viewModel.selectTab(RiseUpTab.ALARMS) }
+                            onSelectClockFace = { viewModel.setClockFaceStyle(it) },
+                            onToggleCity = { viewModel.toggleWorldCity(it) },
+                            onOpenAlarms = { viewModel.selectTab(RiseUpTab.ALARM) },
+                            onOpenSettings = { viewModel.openOverlay(RiseUpOverlay.SETTINGS) }
                         )
 
-                        RiseUpTab.ALARMS -> AlarmsScreen(
+                        RiseUpTab.ALARM -> AlarmsScreen(
                             settings = settings,
                             alarms = alarms,
                             quotes = quotes,
                             sounds = sounds,
                             onSaveAlarm = { viewModel.saveAlarm(it) },
                             onToggleAlarm = { alarm, enabled -> viewModel.toggleAlarm(alarm, enabled) },
-                            onDeleteAlarm = { viewModel.deleteAlarm(it) }
+                            onDeleteAlarm = { viewModel.deleteAlarm(it) },
+                            onOpenMotivation = { viewModel.openOverlay(RiseUpOverlay.MOTIVATION) },
+                            onOpenRoutine = { viewModel.openOverlay(RiseUpOverlay.ROUTINE) },
+                            onOpenSettings = { viewModel.openOverlay(RiseUpOverlay.SETTINGS) }
                         )
 
-                        RiseUpTab.ROUTINE -> RoutineScreen(
-                            settings = settings,
-                            tasks = tasks,
-                            completedTaskIds = completedTodayIds,
-                            onAddTask = { title, reminderEnabled, h, m ->
-                                viewModel.addRoutineTask(title, reminderEnabled, h, m)
-                            },
-                            onToggleCompleted = { id, done -> viewModel.toggleTaskCompleted(id, done) },
-                            onDeleteTask = { viewModel.deleteRoutineTask(it) }
+                        RiseUpTab.TIMER -> TimerScreen(
+                            state = timerState,
+                            onPickerChange = { h, m, s -> viewModel.updateTimerPicker(h, m, s) },
+                            onLabelChange = { viewModel.updateTimerLabel(it) },
+                            onSoundToggle = { viewModel.updateTimerSoundEnabled(it) },
+                            onVibrateToggle = { viewModel.updateTimerVibrateEnabled(it) },
+                            onStart = { viewModel.startTimer() },
+                            onPause = { viewModel.pauseTimer() },
+                            onResume = { viewModel.resumeTimer() },
+                            onReset = { viewModel.resetTimer() },
+                            onOpenSettings = { viewModel.openOverlay(RiseUpOverlay.SETTINGS) }
                         )
 
-                        RiseUpTab.SOUNDS -> SoundLibraryScreen(
-                            settings = settings,
-                            sounds = sounds,
-                            previewingUri = previewingUri,
-                            onTogglePreview = { viewModel.togglePreviewSound(it) },
-                            onSelectDefault = { viewModel.setDefaultSound(it) },
-                            onImportAudio = { uri, title -> viewModel.addImportedSound(uri, title) },
-                            onDeleteImported = { viewModel.deleteImportedSound(it) },
-                            onToggleVibration = { viewModel.setVibrationEnabled(it) },
-                            onTestVibration = { viewModel.testVibration() }
-                        )
-
-                        RiseUpTab.SETTINGS -> SettingsScreen(
-                            settings = settings,
-                            permissionStatus = permissionStatus,
-                            onLanguageChange = { viewModel.setLanguage(it) },
-                            onDarkModeChange = { viewModel.setDarkMode(it) },
-                            on24HourChange = { viewModel.set24HourFormat(it) },
-                            onVibrationChange = { viewModel.setVibrationEnabled(it) },
-                            onNotificationsChange = { viewModel.setNotificationsEnabled(it) },
-                            onVolumeChange = { viewModel.setAlarmVolume(it) },
-                            onTestVolume = { viewModel.togglePreviewSound(settings.defaultSoundUri) },
-                            onRequestNotificationPermission = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                }
-                            }
+                        RiseUpTab.STOPWATCH -> StopwatchScreen(
+                            state = stopwatchState,
+                            onStart = { viewModel.startStopwatch() },
+                            onPause = { viewModel.pauseStopwatch() },
+                            onReset = { viewModel.resetStopwatch() },
+                            onLap = { viewModel.recordStopwatchLap() },
+                            onOpenSettings = { viewModel.openOverlay(RiseUpOverlay.SETTINGS) }
                         )
                     }
                 }

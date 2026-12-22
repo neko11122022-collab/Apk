@@ -10,11 +10,14 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface SoundDao {
-    @Query("SELECT * FROM sound_items ORDER BY isBuiltIn DESC, addedAt ASC")
+    @Query("SELECT * FROM sound_items WHERE isBuiltIn = 0 ORDER BY addedAt DESC")
     fun observeAll(): Flow<List<SoundItemEntity>>
 
-    @Query("SELECT COUNT(*) FROM sound_items")
+    @Query("SELECT COUNT(*) FROM sound_items WHERE isBuiltIn = 0")
     suspend fun count(): Int
+
+    @Query("DELETE FROM sound_items WHERE isBuiltIn = 1")
+    suspend fun deleteLegacyBuiltInSounds()
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAll(items: List<SoundItemEntity>)

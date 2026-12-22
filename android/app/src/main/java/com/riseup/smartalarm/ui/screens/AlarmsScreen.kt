@@ -16,7 +16,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -25,6 +28,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +49,9 @@ import com.riseup.smartalarm.domain.TimeFormatting
 import com.riseup.smartalarm.ui.components.GlassCard
 import com.riseup.smartalarm.ui.components.ScreenHeader
 import com.riseup.smartalarm.ui.theme.LocalGlassTokens
+import kotlinx.coroutines.delay
+import java.time.Duration
+import java.time.Instant
 
 @Composable
 fun AlarmsScreen(
@@ -54,43 +61,136 @@ fun AlarmsScreen(
     sounds: List<SoundItemEntity>,
     onSaveAlarm: (AlarmEntity) -> Unit,
     onToggleAlarm: (AlarmEntity, Boolean) -> Unit,
-    onDeleteAlarm: (AlarmEntity) -> Unit
+    onDeleteAlarm: (AlarmEntity) -> Unit,
+    onOpenMotivation: () -> Unit,
+    onOpenRoutine: () -> Unit,
+    onOpenSettings: () -> Unit
 ) {
     val tokens = LocalGlassTokens.current
     var showEditor by remember { mutableStateOf(false) }
     var editingAlarm by remember { mutableStateOf<AlarmEntity?>(null) }
+    var nowInstant by remember { mutableStateOf(Instant.now()) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            nowInstant = Instant.now()
+            delay(30_000L)
+        }
+    }
+
+    val nextAlarm = remember(alarms, nowInstant) {
+        alarms.filter { it.isEnabled && it.nextTriggerMillis > nowInstant.toEpochMilli() }
+            .minByOrNull { it.nextTriggerMillis }
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 20.dp)
-            .padding(top = 12.dp)
+            .padding(top = 10.dp)
     ) {
         ScreenHeader(
             title = stringResource(R.string.alarms_title),
-            subtitle = "${alarms.count { it.isEnabled }} active · ${alarms.size} total",
+            subtitle = if (nextAlarm != null) {
+                val (hm, suf) = TimeFormatting.formatHourMinute(
+                    nextAlarm.hour,
+                    nextAlarm.minute,
+                    settings.is24HourFormat
+                )
+                val diff = TimeFormatting.formatCountdown(
+                    Duration.between(nowInstant, Instant.ofEpochMilli(nextAlarm.nextTriggerMillis)),
+                    settings.language
+                )
+                "${stringResource(R.string.next_alarm_label)}: $hm ${suf.trim()} · $diff"
+            } else {
+                stringResource(R.string.no_upcoming_alarm)
+            },
             trailing = {
-                FloatingActionButton(
-                    onClick = {
-                        editingAlarm = null
-                        showEditor = true
-                    },
-                    shape = CircleShape,
-                    containerColor = tokens.accent,
-                    contentColor = Color.White,
-                    modifier = Modifier.size(44.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = stringResource(R.string.add_alarm)
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = stringResource(R.string.settings_title),
+                            tint = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+                    FloatingActionButton(
+                        onClick = {
+                            editingAlarm = null
+                            showEditor = true
+                        },
+                        shape = CircleShape,
+                        containerColor = tokens.accent,
+                        contentColor = Color.White,
+                        modifier = Modifier.size(42.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = stringResource(R.string.add_alarm)
+                        )
+                    }
                 }
             }
         )
 
+        // Quick links preserving Motivation & Morning Routine without adding extra bottom tabs
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            GlassCard(
+                modifier = Modifier.weight(1f),
+                cornerRadius = 18.dp,
+                padding = 12.dp,
+                onClick = onOpenMotivation
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = tokens.accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.size(8.dp))
+                    Text(
+                        text = stringResource(R.string.open_motivation),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            GlassCard(
+                modifier = Modifier.weight(1f),
+                cornerRadius = 18.dp,
+                padding = 12.dp,
+                onClick = onOpenRoutine
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircleOutline,
+                        contentDescription = null,
+                        tint = tokens.accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.size(8.dp))
+                    Text(
+                        text = stringResource(R.string.routine_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
         if (alarms.isEmpty()) {
             GlassCard(
-                modifier = Modifier.padding(top = 16.dp),
+                modifier = Modifier.padding(top = 8.dp),
                 onClick = {
                     editingAlarm = null
                     showEditor = true
@@ -124,7 +224,7 @@ fun AlarmsScreen(
             }
         } else {
             LazyColumn(
-                contentPadding = PaddingValues(bottom = 110.dp),
+                contentPadding = PaddingValues(bottom = 114.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(alarms, key = { it.id }) { alarm ->
@@ -154,6 +254,10 @@ fun AlarmsScreen(
             onSave = { updated ->
                 onSaveAlarm(updated)
                 showEditor = false
+            },
+            onOpenSoundSettings = {
+                showEditor = false
+                onOpenSettings()
             }
         )
     }
@@ -187,7 +291,7 @@ private fun AlarmRowCard(
                     Text(
                         text = timeStr,
                         style = MaterialTheme.typography.headlineMedium.copy(
-                            fontSize = 36.sp,
+                            fontSize = 38.sp,
                             fontFeatureSettings = "tnum"
                         ),
                         color = MaterialTheme.colorScheme.onBackground.copy(alpha = contentAlpha)
@@ -210,6 +314,10 @@ private fun AlarmRowCard(
                             append(" · ")
                         }
                         append(TimeFormatting.formatRepeatSummary(alarm.repeatDaysBitmask, settings.language))
+                        if (alarm.soundName.isNotBlank() && alarm.soundUri.isNotBlank()) {
+                            append(" · ")
+                            append(alarm.soundName)
+                        }
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = tokens.secondaryText.copy(alpha = contentAlpha),

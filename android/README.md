@@ -1,48 +1,46 @@
-# RISEUP — Native Android Smart Alarm
+# RISEUP — Smart Clock & Alarm (Android v1.1.0)
 
 **Tagline:** Wake Up. Level Up.  
 **Package:** `com.riseup.smartalarm`  
-**Stack:** Kotlin · Jetpack Compose · Material 3 · Room · DataStore · AlarmManager
+**Stack:** Kotlin · Jetpack Compose · Material 3 · Room · DataStore · AlarmManager · MediaExtractor/MediaCodec · Pure-Java LAME MP3 (`jump3r`)
 
-## Project Structure
+## What's New in v1.1.0
 
-- `app/src/main/java/com/riseup/smartalarm/alarm/` — Native alarm engine (`AlarmScheduler`, `AlarmReceiver`, `AlarmForegroundService`, `AlarmAudioPlayer`, `AlarmActivity`, `BootReceiver`, `TimeChangeReceiver`, `RoutineReminderReceiver`, `NotificationHelper`, `PermissionHelper`)
-- `app/src/main/java/com/riseup/smartalarm/data/` — Room database (`alarms`, `motivation_quotes`, `routine_tasks`, `routine_completions`, `sound_items`), Jetpack DataStore (`SettingsDataStore`), and `RiseUpRepository`
-- `app/src/main/java/com/riseup/smartalarm/domain/` — Pure scheduling math (`AlarmScheduleCalculator`), localization/time formatting (`TimeFormatting`), and `WorldClockCatalog`
-- `app/src/main/java/com/riseup/smartalarm/ui/` — AMOLED dark & light Compose theme, glassmorphism components, bottom navigation, and all 7 screens (`HomeClock`, `Alarms`, `AlarmEditorDialog`, `Motivation`, `Routine`, `SoundLibrary`, `WorldClock`, `Settings`)
-- `app/src/main/res/values/` & `values-my/` — Full English and Myanmar (Burmese) string resources
-- `app/src/test/` — JUnit4 unit tests for `AlarmScheduleCalculator` and `TimeFormatting`
+1. **iOS-Inspired AMOLED Design & Splash Screen**
+   - Deep AMOLED black (`#000000`), electric blue accents (`#0A84FF` / `#38BDF8`), glassmorphism cards, crisp typography.
+   - New minimalist glowing electric-blue launcher icon and animated cold-launch `SplashScreen`.
 
-## Required Android Permissions (User Approval Explained)
+2. **Clean 4-Tab Bottom Navigation**
+   - Exactly four tabs: **Clock**, **Alarm**, **Timer**, **Stopwatch**.
+   - **Unified Settings** accessed via the top-right gear icon on every main screen (no separate Sound tab).
+   - Existing **Motivation** and **Morning Routine** features remain accessible right from the Alarm screen.
 
-| Permission | Android Version | Why RISEUP Needs It | If Denied |
-|---|---|---|---|
-| `SCHEDULE_EXACT_ALARM` / `USE_EXACT_ALARM` | Android 12+ (API 31+) | Calls `AlarmManager.setAlarmClock()` so alarms ring on the exact second even in Doze mode. | Falls back gracefully to `setAndAllowWhileIdle()`, shows a banner & action row in Settings. |
-| `POST_NOTIFICATIONS` | Android 13+ (API 33+) | Displays high-priority alarm notifications (with Snooze/Dismiss actions), motivational messages, and routine reminders. | Alarm audio/activity can still start via service where permitted, but notification alerts won't appear. |
-| `USE_FULL_SCREEN_INTENT` | Android 14+ (API 34+) | Shows the full-screen wake-up `AlarmActivity` over the lock screen. | Alarm appears as a heads-up/ongoing notification instead of taking over the screen. |
-| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Optional (All) | Reduces aggressive OEM background killing (Xiaomi, Oppo, Vivo, Samsung). | Alarms use `AlarmClockInfo` which is prioritized by stock Android, though OEM battery savers may delay background work. |
-| `RECEIVE_BOOT_COMPLETED` | Normal (Install-time) | Automatically restores enabled alarms and routine reminders after device reboot or app update. | Automatic — no user dialog required. |
-| `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Normal (Install-time) | Keeps alarm audio and vibration running reliably when the screen is off or app is closed. | Automatic — no user dialog required. |
-| `WAKE_LOCK` / `VIBRATE` | Normal (Install-time) | Briefly keeps CPU awake while launching alarm audio and triggers alarm vibration patterns. | Automatic — no user dialog required. |
+3. **Clock & Integrated World Clock**
+   - Animated **Digital** clock plus **4 animated analog clock faces**: *Classic Swiss*, *Minimal Electric*, *Chronograph*, and *Radial Night* with smooth sweeping hands.
+   - Automatic device timezone detection, pinned Myanmar Standard Time (`UTC+6:30`), and searchable add/remove World Clock cities with offset differences.
 
-## How to Open, Build & Test in Android Studio
+4. **Countdown Timer & Precision Stopwatch**
+   - **Timer**: Hours/Minutes/Seconds picker, quick presets, animated circular progress ring, custom label, sound/vibration toggles, background countdown notifications, and `AlarmManager` completion wakeup (`TimerForegroundService` + `TimerReceiver` + `BootReceiver` restore).
+   - **Stopwatch**: Millisecond precision tabular display, lap splits, **Best (fastest)** and **Slowest** lap highlighting, state preserved across tab navigation.
 
-1. Open **Android Studio Ladybug (2024.2+)** or newer with **JDK 17**.
-2. Select **File → Open...** and choose this `android/` directory.
-3. Let Gradle sync (`gradle-8.11.1`, AGP `8.7.3`, Kotlin `2.1.0`, Compose BOM `2024.12.01`, Room `2.6.1`).
-4. Run unit tests:
-   ```bash
-   ./gradlew testDebugUnitTest
-   ```
-5. Build debug APK:
-   ```bash
-   ./gradlew assembleDebug
-   ```
-6. Install on a physical Android device (recommended for real alarm, vibration, lock-screen, and reboot testing):
-   - Open **RISEUP → Settings → Alarm Reliability & Permissions** and verify all 4 permission rows show **Allowed**.
-   - Test a 1-minute alarm with the app swiped away from recents and screen locked.
-   - Test Snooze, Dismiss, custom imported audio, Myanmar/English language switch, and reboot restoration (`adb reboot`).
+5. **Unified Settings · Custom Audio Only · Audio Editor & Real MP4-to-MP3**
+   - **General**: Myanmar / English language switch, AMOLED Dark / Light mode, 12/24h format, haptics, vibration, alarm volume, notifications, and live Android 12+/13+/14+/Battery permissions.
+   - **Alarm Sound**: No preset sample sounds bundled. Import your own MP3, M4A, WAV, AAC, or MP4 files into internal app storage (`filesDir/custom_alarms/`). Play/pause/stop preview with seek scrubber and assign custom sounds per alarm.
+   - **Audio Editor & MP4 → MP3**: Decodes real waveform peaks (`MediaExtractor` + `MediaCodec`), supports start/end trim selection with region preview playback, and encodes genuine **128 kbps MP3** frames via `PureMp3Encoder` (`io.github.raphimc:jump3r:1.0.6`).
 
-## Important Note on Verification
+## Build & Verify
 
-This project was generated inside a web-only workspace without JDK, Gradle, or the Android SDK. Static XML/Kotlin structure checks were executed, **but Gradle compilation and on-device alarm execution have NOT been tested yet** and must be verified in Android Studio.
+### Option A: GitHub Actions (Cloud APK Build)
+Push this repository to GitHub — the included workflow `.github/workflows/build-android.yml` builds and uploads `RISEUP-debug-apk` automatically under the **Actions** tab.
+
+### Option B: Android Studio
+1. Open the `android/` folder in Android Studio (Ladybug or newer).
+2. Let Gradle sync (`compileSdk 35`, `minSdk 26`, JDK 17).
+3. Run unit tests: `./gradlew testDebugUnitTest`
+4. Build debug APK: `./gradlew assembleDebug`
+
+## Important Android Permissions
+- **Exact Alarms (Android 12+)**: Required for exact second-level alarm and timer wakeups. Falls back gracefully if denied.
+- **Notifications (Android 13+)**: Required for alarm controls, countdown timer status, and morning routine reminders.
+- **Full-Screen Intent (Android 14+)**: Lets the wake-up screen appear over the lock screen.
+- **Battery Optimization Exemption**: Optional toggle to prevent OEM battery savers from delaying alarms.

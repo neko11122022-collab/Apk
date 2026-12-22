@@ -39,7 +39,7 @@ class AlarmForegroundService : Service() {
             AlarmConstants.ACTION_ALARM_SNOOZE -> {
                 val alarmId = intent?.getLongExtra(AlarmConstants.EXTRA_ALARM_ID, -1L) ?: -1L
                 val label = intent?.getStringExtra(AlarmConstants.EXTRA_ALARM_LABEL).orEmpty()
-                val soundUri = intent?.getStringExtra(AlarmConstants.EXTRA_SOUND_URI) ?: "builtin://horizon_pulse"
+                val soundUri = intent?.getStringExtra(AlarmConstants.EXTRA_SOUND_URI).orEmpty()
                 val vibrate = intent?.getBooleanExtra(AlarmConstants.EXTRA_VIBRATE, true) ?: true
                 val snoozeMin = intent?.getIntExtra(AlarmConstants.EXTRA_SNOOZE_MINUTES, 9) ?: 9
                 if (alarmId > 0L) {
@@ -53,7 +53,7 @@ class AlarmForegroundService : Service() {
         val alarmId = intent?.getLongExtra(AlarmConstants.EXTRA_ALARM_ID, -1L) ?: -1L
         val label = intent?.getStringExtra(AlarmConstants.EXTRA_ALARM_LABEL).orEmpty()
         val initialQuote = intent?.getStringExtra(AlarmConstants.EXTRA_QUOTE_TEXT).orEmpty()
-        val soundUri = intent?.getStringExtra(AlarmConstants.EXTRA_SOUND_URI) ?: "builtin://horizon_pulse"
+        val soundUri = intent?.getStringExtra(AlarmConstants.EXTRA_SOUND_URI).orEmpty()
         val alarmVibrate = intent?.getBooleanExtra(AlarmConstants.EXTRA_VIBRATE, true) ?: true
         val snoozeMinutes = intent?.getIntExtra(AlarmConstants.EXTRA_SNOOZE_MINUTES, 9) ?: 9
 
