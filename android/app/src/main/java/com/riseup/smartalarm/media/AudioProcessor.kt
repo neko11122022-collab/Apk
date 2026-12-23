@@ -96,6 +96,7 @@ object AudioProcessor {
             codec.configure(inputFormat, null, null, 0)
             codec.start()
 
+            // Create output stream only after confirming a valid audio track & decoder started.
             outStream = BufferedOutputStream(FileOutputStream(outFile), 32_768)
             val bufferInfo = MediaCodec.BufferInfo()
             var inputDone = false
@@ -136,16 +137,6 @@ object AudioProcessor {
                         val outBuf = codec.getOutputBuffer(outIdx)
                         val ptsUs = bufferInfo.presentationTimeUs
 
-                        if (encoder == null) {
-                            encoder = PureMp3Encoder(
-                                outputStream = outStream,
-                                sampleRate = currentSampleRate,
-                                channels = if (currentChannels <= 1) 1 else 2,
-                                bitrateKbps = 128,
-                                quality = 5
-                            )
-                        }
-
                         if (outBuf != null && bufferInfo.size > 0 && ptsUs <= clampedEndUs) {
                             outBuf.position(bufferInfo.offset)
                             outBuf.limit(bufferInfo.offset + bufferInfo.size)
@@ -157,6 +148,16 @@ object AudioProcessor {
                             val bufferEndUs = ptsUs + bufferDurationUs
 
                             if (bufferEndUs > startUs) {
+                                // Initialize encoder lazily right before writing the first decoded PCM frames
+                                // so sampleRate/channels reflect INFO_OUTPUT_FORMAT_CHANGED if emitted.
+                                val activeEncoder = encoder ?: PureMp3Encoder(
+                                    outputStream = outStream,
+                                    sampleRate = currentSampleRate,
+                                    channels = if (ch <= 1) 1 else 2,
+                                    bitrateKbps = 128,
+                                    quality = 5
+                                ).also { encoder = it }
+
                                 if (pcmScratch.size < totalShorts) {
                                     pcmScratch = ShortArray(totalShorts)
                                 }
@@ -177,10 +178,10 @@ object AudioProcessor {
                                     val sliceStart = skipFrames * ch
                                     val sliceLen = validFrames * ch
                                     if (sliceStart == 0 && sliceLen == totalShorts) {
-                                        encoder.encodePcm16Flexible(pcmScratch, sliceLen, ch)
+                                        activeEncoder.encodePcm16Flexible(pcmScratch, sliceLen, ch)
                                     } else {
                                         val sliced = pcmScratch.copyOfRange(sliceStart, sliceStart + sliceLen)
-                                        encoder.encodePcm16Flexible(sliced, sliced.size, ch)
+                                        activeEncoder.encodePcm16Flexible(sliced, sliced.size, ch)
                                     }
                                     framesEncoded += validFrames
                                 }
@@ -211,19 +212,31 @@ object AudioProcessor {
                 }
             }
 
-            if (framesEncoded == 0L) {
+            val finishedEncoder = encoder
+            if (framesEncoded == 0L || finishedEncoder == null) {
                 throw IllegalStateException("No decodable audio samples found in the selected range.")
             }
 
-            encoder?.finish()
-            encoder?.close()
+            // Strictly ordered flush -> close encoder -> flush/close stream
+            finishedEncoder.finish()
+            finishedEncoder.close()
             encoder = null
             outStream.flush()
             outStream.close()
             outStream = null
 
+            // Validate output file integrity & readable MP3 audio track
+            if (!outFile.exists() || outFile.length() == 0L) {
+                throw IllegalStateException("MP3 output file is empty.")
+            }
+            val verifiedDurationMs = verifyMp3OutputDurationMs(outFile)
+            val savedDurationMs = if (verifiedDurationMs > 0L) {
+                verifiedDurationMs
+            } else {
+                (framesEncoded * 1_000L) / currentSampleRate.coerceAtLeast(1)
+            }
+
             onProgress(1f)
-            val savedDurationMs = (framesEncoded * 1_000L) / currentSampleRate.coerceAtLeast(1)
             Result.success(
                 ProcessedAudioFile(
                     file = outFile,
@@ -235,7 +248,9 @@ object AudioProcessor {
             )
         } catch (t: Throwable) {
             runCatching { encoder?.close() }
+            encoder = null
             runCatching { outStream?.close() }
+            outStream = null
             runCatching { if (outFile.exists()) outFile.delete() }
             Result.failure(
                 IllegalStateException(
@@ -249,6 +264,25 @@ object AudioProcessor {
             runCatching { codec?.stop() }
             runCatching { codec?.release() }
             runCatching { extractor.release() }
+        }
+    }
+
+    private fun verifyMp3OutputDurationMs(mp3File: File): Long {
+        val verifier = MediaExtractor()
+        return try {
+            verifier.setDataSource(mp3File.absolutePath)
+            val idx = AudioWaveformExtractor.findAudioTrack(verifier)
+                ?: throw IllegalStateException("Encoded MP3 output contains no readable audio track.")
+            val fmt = verifier.getTrackFormat(idx)
+            val outMime = fmt.getString(MediaFormat.KEY_MIME).orEmpty()
+            if (!outMime.startsWith("audio/")) {
+                throw IllegalStateException("Encoded MP3 output has invalid media type: $outMime")
+            }
+            if (fmt.containsKey(MediaFormat.KEY_DURATION)) {
+                (fmt.getLong(MediaFormat.KEY_DURATION) / 1_000L).coerceAtLeast(0L)
+            } else 0L
+        } finally {
+            runCatching { verifier.release() }
         }
     }
 

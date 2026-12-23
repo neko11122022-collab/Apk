@@ -26,8 +26,16 @@ import java.io.OutputStream
  * Avoids `de.sciss.jump3r.lowlevel.LameEncoder` because that wrapper references
  * `javax.sound.sampled.*` which does not exist on Android.
  *
- * `Lame.lame_encode_buffer_int` scales each input int by `1 / 65536f`, so signed
- * 16-bit PCM samples must be shifted left by 16 bits (`sample.toInt() shl 16`).
+ * Important Jump3r/LAME initialization notes (verified against `jump3r-1.0.6.jar`):
+ * 1. `id3.id3tag_init(gfp)` must be called before `lame.lame_init_params(gfp)` so
+ *    `gfp.internal_flags.tag_spec` (`ID3TagSpec`) is always allocated and non-null.
+ * 2. Setting `gfp.write_id3tag_automatic = false` disables automatic ID3v2 writing in
+ *    `lame_init_bitstream()` and automatic ID3v1 writing in `lame_encode_flush()`,
+ *    matching `LameEncoder.nInitParams` behavior when metadata tags are not required.
+ * 3. `gfp.bWriteVbrTag = false` disables Xing/VBR header injection since we encode
+ *    constant bitrate (CBR) frames directly into a sequential `OutputStream`.
+ * 4. `Lame.lame_encode_buffer_int` scales each input int by `1 / 65536f`, so signed
+ *    16-bit PCM samples must be shifted left by 16 bits (`sample.toInt() shl 16`).
  */
 class PureMp3Encoder(
     private val outputStream: OutputStream,
@@ -38,10 +46,13 @@ class PureMp3Encoder(
 ) : Closeable {
 
     private val lame: Lame = Lame()
+    private val id3: ID3Tag = ID3Tag()
     private val gfp: LameGlobalFlags
     private val mp3Buffer = ByteArray(16_384)
     private var leftBuf = IntArray(4_096)
     private var rightBuf = IntArray(4_096)
+    private var initialized = false
+    private var finished = false
     private var closed = false
 
     init {
@@ -52,7 +63,6 @@ class PureMp3Encoder(
         val quant = Quantize()
         val vbr = VBRTag()
         val ver = Version()
-        val id3 = ID3Tag()
         val mpg = MPGLib()
         val takehiro = Takehiro()
         val reservoir = Reservoir()
@@ -77,6 +87,8 @@ class PureMp3Encoder(
         val targetOutRate = chooseStandardMp3SampleRate(safeRate)
 
         gfp = lame.lame_init()
+            ?: error("LAME encoder failed to allocate global flags.")
+
         gfp.num_channels = safeChannels
         gfp.in_samplerate = safeRate
         gfp.out_samplerate = targetOutRate
@@ -84,16 +96,27 @@ class PureMp3Encoder(
         gfp.quality = quality.coerceIn(0, 9)
         gfp.VBR = VbrMode.vbr_off
         gfp.mode = if (safeChannels == 1) MPEGMode.MONO else MPEGMode.JOINT_STEREO
+        gfp.bWriteVbrTag = false
+        gfp.findReplayGain = false
+
+        // Properly initialize ID3TagSpec before lame_init_params, and disable
+        // automatic ID3v2/ID3v1 writing since RISEUP tracks metadata in Room.
+        id3.id3tag_init(gfp)
+        checkNotNull(gfp.internal_flags?.tag_spec) {
+            "LAME ID3TagSpec failed to initialize."
+        }
+        gfp.write_id3tag_automatic = false
 
         val rc = lame.lame_init_params(gfp)
         require(rc >= 0) { "Failed to initialize MP3 encoder (code=$rc)" }
+        initialized = true
     }
 
     /**
-     * Encodes interleaved 16-bit signed PCM samples into genuine MP3 frames.
+     * Encodes interleaved 16-bit signed PCM samples into valid CBR MP3 frames.
      */
     fun encodePcm16(pcmInterleaved: ShortArray, sampleCountTotal: Int) {
-        if (closed || sampleCountTotal <= 0) return
+        if (!initialized || finished || closed || sampleCountTotal <= 0) return
         val effectiveChannels = if (channels <= 1) 1 else 2
         val frames = sampleCountTotal / effectiveChannels
         if (frames <= 0) return
@@ -157,20 +180,33 @@ class PureMp3Encoder(
         encodePcm16(stereo, stereo.size)
     }
 
+    /**
+     * Flushes any buffered MP3 frames exactly once. Safe to call before [close].
+     */
     fun finish() {
-        if (closed) return
+        if (!initialized || finished || closed) return
+        finished = true
         val flushed = lame.lame_encode_flush(gfp, mp3Buffer, 0, mp3Buffer.size)
         if (flushed > 0) {
             outputStream.write(mp3Buffer, 0, flushed)
+        } else if (flushed < 0) {
+            error("MP3 flush failed (code=$flushed)")
         }
         outputStream.flush()
     }
 
     override fun close() {
         if (closed) return
-        runCatching { finish() }
-        runCatching { lame.lame_close(gfp) }
-        closed = true
+        try {
+            if (initialized && !finished) {
+                finish()
+            }
+        } finally {
+            closed = true
+            if (initialized) {
+                lame.lame_close(gfp)
+            }
+        }
     }
 
     companion object {
