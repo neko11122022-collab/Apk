@@ -1,13 +1,16 @@
 package com.riseup.smartalarm.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -17,14 +20,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -36,8 +35,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,9 +52,18 @@ import com.riseup.smartalarm.data.local.entity.SoundItemEntity
 import com.riseup.smartalarm.data.preferences.UserSettings
 import com.riseup.smartalarm.domain.AlarmScheduleCalculator
 import com.riseup.smartalarm.domain.TimeFormatting
+import com.riseup.smartalarm.ui.motion.LiquidGlassButton
+import com.riseup.smartalarm.ui.motion.LiquidGlassIconButton
+import com.riseup.smartalarm.ui.motion.LiquidGlassSwitch
+import com.riseup.smartalarm.ui.motion.LocalHapticsEnabled
+import com.riseup.smartalarm.ui.motion.RiseUpMotion
+import com.riseup.smartalarm.ui.motion.RollingDigitTransition
+import com.riseup.smartalarm.ui.motion.liquidTouchPhysics
+import com.riseup.smartalarm.ui.theme.ElectricBlueBright
 import com.riseup.smartalarm.ui.theme.LocalGlassTokens
 import java.time.DayOfWeek
 import java.time.LocalTime
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,6 +77,8 @@ fun AlarmEditorDialog(
     onOpenSoundSettings: () -> Unit
 ) {
     val tokens = LocalGlassTokens.current
+    val haptic = LocalHapticFeedback.current
+    val hapticsEnabled = LocalHapticsEnabled.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val defaultTime = remember { LocalTime.now().plusHours(1) }
 
@@ -82,12 +95,13 @@ fun AlarmEditorDialog(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = if (tokens.isDark) Color(0xFF0E1118) else Color.White
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = if (tokens.isDark) Color(0xF210141E) else Color(0xFAFFFFFF)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 680.dp)
+                .heightIn(max = 690.dp)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
@@ -106,7 +120,7 @@ fun AlarmEditorDialog(
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
-                Button(
+                LiquidGlassButton(
                     onClick = {
                         val saved = AlarmEntity(
                             id = initialAlarm?.id ?: 0L,
@@ -123,14 +137,15 @@ fun AlarmEditorDialog(
                         )
                         onSave(saved)
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = tokens.accent),
-                    shape = RoundedCornerShape(20.dp)
+                    isPrimary = true,
+                    shape = RoundedCornerShape(20.dp),
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
                 ) {
-                    Text(stringResource(R.string.save), color = Color.White)
+                    Text(stringResource(R.string.save), style = MaterialTheme.typography.labelLarge)
                 }
             }
 
-            // Hour / Minute Picker Steppers
+            // Fluid Hour / Minute Picker Steppers with Rolling Digits
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Center,
@@ -146,7 +161,7 @@ fun AlarmEditorDialog(
                     text = ":",
                     style = MaterialTheme.typography.displayLarge.copy(fontSize = 44.sp),
                     color = tokens.accent,
-                    modifier = Modifier.padding(horizontal = 14.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
                 TimeStepper(
                     value = minute,
@@ -166,7 +181,7 @@ fun AlarmEditorDialog(
                 shape = RoundedCornerShape(16.dp)
             )
 
-            // Repeat Weekdays Selector
+            // Animated Repeat Weekdays Selector
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "${stringResource(R.string.repeat_days)} · ${TimeFormatting.formatRepeatSummary(repeatMask, settings.language)}",
@@ -179,24 +194,59 @@ fun AlarmEditorDialog(
                 ) {
                     DayOfWeek.entries.forEach { day ->
                         val selected = AlarmScheduleCalculator.isDaySelected(repeatMask, day)
+                        val dayBg by animateColorAsState(
+                            targetValue = if (selected) tokens.accent else tokens.cardFill,
+                            animationSpec = RiseUpMotion.SoftColor,
+                            label = "day_bg"
+                        )
+                        val dayBorder by animateColorAsState(
+                            targetValue = if (selected) Color.White.copy(alpha = 0.35f) else tokens.cardBorder,
+                            animationSpec = RiseUpMotion.SoftColor,
+                            label = "day_border"
+                        )
+                        val dayScale by animateFloatAsState(
+                            targetValue = if (selected) 1.08f else 1f,
+                            animationSpec = RiseUpMotion.GentleBounce,
+                            label = "day_scale"
+                        )
+                        val interactionSource = remember { MutableInteractionSource() }
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(if (selected) tokens.accent else tokens.cardFill)
-                                .border(
-                                    1.dp,
-                                    if (selected) tokens.accent else tokens.cardBorder,
-                                    CircleShape
+                                .size(42.dp)
+                                .graphicsLayer {
+                                    scaleX = dayScale
+                                    scaleY = dayScale
+                                }
+                                .liquidTouchPhysics(
+                                    pressedScale = 0.86f,
+                                    enableTilt = false,
+                                    enableSpecular = true,
+                                    shape = CircleShape
                                 )
-                                .clickable {
+                                .background(
+                                    if (selected) {
+                                        Brush.verticalGradient(listOf(ElectricBlueBright, dayBg))
+                                    } else {
+                                        Brush.verticalGradient(listOf(dayBg, dayBg))
+                                    }
+                                )
+                                .border(1.dp, dayBorder, CircleShape)
+                                .clickable(
+                                    interactionSource = interactionSource,
+                                    indication = null
+                                ) {
+                                    if (hapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
                                     repeatMask = AlarmScheduleCalculator.toggleDay(repeatMask, day)
                                 },
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = TimeFormatting.formatShortDay(day, settings.language),
-                                style = MaterialTheme.typography.labelLarge,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                                ),
                                 color = if (selected) Color.White else MaterialTheme.colorScheme.onBackground
                             )
                         }
@@ -204,7 +254,7 @@ fun AlarmEditorDialog(
                 }
             }
 
-            // Snooze Duration Selector
+            // Animated Snooze Duration Selector
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "${stringResource(R.string.snooze_duration)} · ${snoozeMinutes} min",
@@ -214,14 +264,35 @@ fun AlarmEditorDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(5, 9, 10, 15).forEach { mins ->
                         val selected = snoozeMinutes == mins
+                        val bg by animateColorAsState(
+                            targetValue = if (selected) tokens.accent else tokens.cardFill,
+                            animationSpec = RiseUpMotion.SoftColor,
+                            label = "snooze_bg"
+                        )
+                        val border by animateColorAsState(
+                            targetValue = if (selected) Color.White.copy(alpha = 0.34f) else tokens.cardBorder,
+                            animationSpec = RiseUpMotion.SoftColor,
+                            label = "snooze_border"
+                        )
+                        val shape = RoundedCornerShape(14.dp)
+                        val interactionSource = remember { MutableInteractionSource() }
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(38.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (selected) tokens.accent else tokens.cardFill)
-                                .border(1.dp, if (selected) tokens.accent else tokens.cardBorder, RoundedCornerShape(12.dp))
-                                .clickable { snoozeMinutes = mins },
+                                .height(40.dp)
+                                .liquidTouchPhysics(
+                                    pressedScale = 0.91f,
+                                    enableTilt = false,
+                                    enableSpecular = true,
+                                    enableHaptic = true,
+                                    shape = shape
+                                )
+                                .background(bg)
+                                .border(1.dp, border, shape)
+                                .clickable(
+                                    interactionSource = interactionSource,
+                                    indication = null
+                                ) { snoozeMinutes = mins },
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -251,12 +322,19 @@ fun AlarmEditorDialog(
                     }
                 }
                 if (sounds.isEmpty()) {
+                    val emptyShape = RoundedCornerShape(14.dp)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
+                            .liquidTouchPhysics(
+                                pressedScale = 0.97f,
+                                enableTilt = false,
+                                enableSpecular = true,
+                                enableHaptic = true,
+                                shape = emptyShape
+                            )
                             .background(tokens.cardFill)
-                            .border(1.dp, tokens.cardBorder, RoundedCornerShape(14.dp))
+                            .border(1.dp, tokens.cardBorder, emptyShape)
                             .clickable(onClick = onOpenSoundSettings)
                             .padding(horizontal = 14.dp, vertical = 14.dp)
                     ) {
@@ -269,12 +347,29 @@ fun AlarmEditorDialog(
                 } else {
                     sounds.forEach { sound ->
                         val selected = sound.uri == selectedSoundUri
+                        val bg by animateColorAsState(
+                            targetValue = if (selected) tokens.accentSoft else tokens.cardFill,
+                            animationSpec = RiseUpMotion.SoftColor,
+                            label = "sound_bg"
+                        )
+                        val border by animateColorAsState(
+                            targetValue = if (selected) tokens.accent else tokens.cardBorder,
+                            animationSpec = RiseUpMotion.SoftColor,
+                            label = "sound_border"
+                        )
+                        val shape = RoundedCornerShape(14.dp)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(if (selected) tokens.accentSoft else tokens.cardFill)
-                                .border(1.dp, if (selected) tokens.accent else tokens.cardBorder, RoundedCornerShape(14.dp))
+                                .liquidTouchPhysics(
+                                    pressedScale = 0.97f,
+                                    enableTilt = false,
+                                    enableSpecular = true,
+                                    enableHaptic = true,
+                                    shape = shape
+                                )
+                                .background(bg)
+                                .border(1.dp, border, shape)
                                 .clickable {
                                     selectedSoundUri = sound.uri
                                     selectedSoundName = sound.title
@@ -313,12 +408,29 @@ fun AlarmEditorDialog(
                     )
                     quotes.take(5).forEach { quote ->
                         val selected = quote.id == selectedQuoteId
+                        val bg by animateColorAsState(
+                            targetValue = if (selected) tokens.accentSoft else tokens.cardFill,
+                            animationSpec = RiseUpMotion.SoftColor,
+                            label = "quote_bg"
+                        )
+                        val border by animateColorAsState(
+                            targetValue = if (selected) tokens.accent else tokens.cardBorder,
+                            animationSpec = RiseUpMotion.SoftColor,
+                            label = "quote_border"
+                        )
+                        val shape = RoundedCornerShape(14.dp)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(if (selected) tokens.accentSoft else tokens.cardFill)
-                                .border(1.dp, if (selected) tokens.accent else tokens.cardBorder, RoundedCornerShape(14.dp))
+                                .liquidTouchPhysics(
+                                    pressedScale = 0.97f,
+                                    enableTilt = false,
+                                    enableSpecular = true,
+                                    enableHaptic = true,
+                                    shape = shape
+                                )
+                                .background(bg)
+                                .border(1.dp, border, shape)
                                 .clickable { selectedQuoteId = quote.id }
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -336,7 +448,7 @@ fun AlarmEditorDialog(
                 }
             }
 
-            // Vibration Switch
+            // Liquid Glass Vibration Switch
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -347,13 +459,9 @@ fun AlarmEditorDialog(
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onBackground
                 )
-                Switch(
+                LiquidGlassSwitch(
                     checked = vibrate,
-                    onCheckedChange = { vibrate = it },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = tokens.accent
-                    )
+                    onCheckedChange = { vibrate = it }
                 )
             }
         }
@@ -368,25 +476,38 @@ private fun TimeStepper(
     onIncrement: () -> Unit
 ) {
     val tokens = LocalGlassTokens.current
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        TextButton(onClick = onIncrement) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        LiquidGlassIconButton(
+            onClick = onIncrement,
+            size = 44.dp,
+            filled = true
+        ) {
             Text("+", style = MaterialTheme.typography.headlineMedium, color = tokens.accent)
         }
-        Text(
-            text = String.format(java.util.Locale.US, "%02d", value),
-            style = MaterialTheme.typography.displayLarge.copy(
-                fontSize = 48.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFeatureSettings = "tnum"
-            ),
-            color = MaterialTheme.colorScheme.onBackground
-        )
+        RollingDigitTransition(text = String.format(Locale.US, "%02d", value)) { formatted ->
+            Text(
+                text = formatted,
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontSize = 48.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = MaterialTheme.colorScheme.onBackground
+            )
+        }
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             color = tokens.secondaryText
         )
-        TextButton(onClick = onDecrement) {
+        LiquidGlassIconButton(
+            onClick = onDecrement,
+            size = 44.dp,
+            filled = true
+        ) {
             Text("−", style = MaterialTheme.typography.headlineMedium, color = tokens.accent)
         }
     }

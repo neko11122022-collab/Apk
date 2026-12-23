@@ -1,6 +1,19 @@
 package com.riseup.smartalarm.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,19 +26,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,7 +47,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,7 +63,15 @@ import com.riseup.smartalarm.data.preferences.UserSettings
 import com.riseup.smartalarm.domain.TimeFormatting
 import com.riseup.smartalarm.ui.components.GlassCard
 import com.riseup.smartalarm.ui.components.ScreenHeader
+import com.riseup.smartalarm.ui.motion.LiquidGlassButton
+import com.riseup.smartalarm.ui.motion.LiquidGlassIconButton
+import com.riseup.smartalarm.ui.motion.LiquidGlassSwitch
+import com.riseup.smartalarm.ui.motion.RiseUpMotion
+import com.riseup.smartalarm.ui.motion.liquidTouchPhysics
+import com.riseup.smartalarm.ui.theme.ElectricBlue
+import com.riseup.smartalarm.ui.theme.ElectricBlueBright
 import com.riseup.smartalarm.ui.theme.LocalGlassTokens
+import com.riseup.smartalarm.ui.theme.StatusError
 import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.Instant
@@ -69,6 +92,7 @@ fun AlarmsScreen(
     val tokens = LocalGlassTokens.current
     var showEditor by remember { mutableStateOf(false) }
     var editingAlarm by remember { mutableStateOf<AlarmEntity?>(null) }
+    var expandedAlarmId by remember { mutableStateOf<Long?>(null) }
     var nowInstant by remember { mutableStateOf(Instant.now()) }
 
     LaunchedEffect(Unit) {
@@ -106,27 +130,62 @@ fun AlarmsScreen(
                 stringResource(R.string.no_upcoming_alarm)
             },
             trailing = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onOpenSettings) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    LiquidGlassIconButton(
+                        onClick = onOpenSettings,
+                        filled = true
+                    ) {
                         Icon(
                             imageVector = Icons.Rounded.Settings,
                             contentDescription = stringResource(R.string.settings_title),
-                            tint = MaterialTheme.colorScheme.onBackground
+                            tint = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
-                    FloatingActionButton(
-                        onClick = {
-                            editingAlarm = null
-                            showEditor = true
-                        },
-                        shape = CircleShape,
-                        containerColor = tokens.accent,
-                        contentColor = Color.White,
-                        modifier = Modifier.size(42.dp)
+                    // Tactile luminous Add Alarm capsule button
+                    val addRotation by animateFloatAsState(
+                        targetValue = if (showEditor) 45f else 0f,
+                        animationSpec = RiseUpMotion.GentleBounce,
+                        label = "add_alarm_rot"
+                    )
+                    val addInteraction = remember { MutableInteractionSource() }
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .shadow(
+                                elevation = 10.dp,
+                                shape = CircleShape,
+                                ambientColor = ElectricBlue.copy(alpha = 0.4f),
+                                spotColor = ElectricBlue.copy(alpha = 0.45f)
+                            )
+                            .liquidTouchPhysics(
+                                pressedScale = 0.87f,
+                                enableTilt = false,
+                                enableSpecular = true,
+                                enableHaptic = true,
+                                shape = CircleShape
+                            )
+                            .background(
+                                Brush.verticalGradient(listOf(ElectricBlueBright, tokens.accent))
+                            )
+                            .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+                            .clickable(
+                                interactionSource = addInteraction,
+                                indication = null
+                            ) {
+                                editingAlarm = null
+                                showEditor = true
+                            },
+                        contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Add,
-                            contentDescription = stringResource(R.string.add_alarm)
+                            contentDescription = stringResource(R.string.add_alarm),
+                            tint = Color.White,
+                            modifier = Modifier.graphicsLayer { rotationZ = addRotation }
                         )
                     }
                 }
@@ -191,6 +250,7 @@ fun AlarmsScreen(
         if (alarms.isEmpty()) {
             GlassCard(
                 modifier = Modifier.padding(top = 8.dp),
+                accentHighlight = true,
                 onClick = {
                     editingAlarm = null
                     showEditor = true
@@ -224,20 +284,33 @@ fun AlarmsScreen(
             }
         } else {
             LazyColumn(
-                contentPadding = PaddingValues(bottom = 114.dp),
+                contentPadding = PaddingValues(bottom = 116.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(alarms, key = { it.id }) { alarm ->
+                    val isExpanded = expandedAlarmId == alarm.id
                     AlarmRowCard(
                         alarm = alarm,
+                        isExpanded = isExpanded,
                         settings = settings,
                         linkedQuote = quotes.firstOrNull { it.id == alarm.motivationQuoteId },
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = tween(240),
+                            placementSpec = RiseUpMotion.PageOffset,
+                            fadeOutSpec = tween(180)
+                        ),
                         onClick = {
+                            expandedAlarmId = if (isExpanded) null else alarm.id
+                        },
+                        onEdit = {
                             editingAlarm = alarm
                             showEditor = true
                         },
                         onToggle = { enabled -> onToggleAlarm(alarm, enabled) },
-                        onDelete = { onDeleteAlarm(alarm) }
+                        onDelete = {
+                            if (expandedAlarmId == alarm.id) expandedAlarmId = null
+                            onDeleteAlarm(alarm)
+                        }
                     )
                 }
             }
@@ -266,9 +339,12 @@ fun AlarmsScreen(
 @Composable
 private fun AlarmRowCard(
     alarm: AlarmEntity,
+    isExpanded: Boolean,
     settings: UserSettings,
     linkedQuote: MotivationQuoteEntity?,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
+    onEdit: () -> Unit,
     onToggle: (Boolean) -> Unit,
     onDelete: () -> Unit
 ) {
@@ -278,9 +354,23 @@ private fun AlarmRowCard(
         alarm.minute,
         settings.is24HourFormat
     )
-    val contentAlpha = if (alarm.isEnabled) 1f else 0.55f
+    val contentAlpha by animateFloatAsState(
+        targetValue = if (alarm.isEnabled) 1f else 0.52f,
+        animationSpec = RiseUpMotion.FastFade,
+        label = "alarm_alpha"
+    )
+    val timeColor by animateColorAsState(
+        targetValue = MaterialTheme.colorScheme.onBackground.copy(alpha = contentAlpha),
+        animationSpec = RiseUpMotion.SoftColor,
+        label = "alarm_time_color"
+    )
 
-    GlassCard(onClick = onClick) {
+    GlassCard(
+        modifier = modifier,
+        accentHighlight = isExpanded || alarm.isEnabled,
+        elevated = isExpanded,
+        onClick = onClick
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -294,7 +384,7 @@ private fun AlarmRowCard(
                             fontSize = 38.sp,
                             fontFeatureSettings = "tnum"
                         ),
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = contentAlpha)
+                        color = timeColor
                     )
                     if (suffix.isNotEmpty()) {
                         Spacer(modifier = Modifier.size(6.dp))
@@ -324,7 +414,7 @@ private fun AlarmRowCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (linkedQuote != null) {
+                if (linkedQuote != null && !isExpanded) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = linkedQuote.text,
@@ -336,22 +426,66 @@ private fun AlarmRowCard(
                 }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onDelete) {
-                    Icon(
-                        imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = stringResource(R.string.delete_alarm),
-                        tint = tokens.secondaryText
+            LiquidGlassSwitch(
+                checked = alarm.isEnabled,
+                onCheckedChange = onToggle
+            )
+        }
+
+        // Smooth morphing expansion panel with alarm actions
+        AnimatedVisibility(
+            visible = isExpanded,
+            enter = expandVertically(animationSpec = tween(260)) + fadeIn(tween(220)),
+            exit = shrinkVertically(animationSpec = tween(200)) + fadeOut(tween(150))
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                HorizontalDivider(color = tokens.divider)
+                if (linkedQuote != null) {
+                    Text(
+                        text = "“${linkedQuote.text}”",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.accent
                     )
                 }
-                Switch(
-                    checked = alarm.isEnabled,
-                    onCheckedChange = onToggle,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = tokens.accent
-                    )
+                Text(
+                    text = "${stringResource(R.string.snooze_duration)}: ${alarm.snoozeMinutes} min" +
+                        if (alarm.vibrate) " · ${stringResource(R.string.vibration)}" else "",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = tokens.secondaryText
                 )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    LiquidGlassButton(
+                        onClick = onEdit,
+                        isPrimary = true,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(42.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text(stringResource(R.string.edit_alarm), style = MaterialTheme.typography.labelLarge)
+                    }
+                    LiquidGlassButton(
+                        onClick = onDelete,
+                        isPrimary = false,
+                        contentColor = StatusError,
+                        modifier = Modifier.height(42.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.delete_alarm), modifier = Modifier.size(18.dp))
+                    }
+                }
             }
         }
     }

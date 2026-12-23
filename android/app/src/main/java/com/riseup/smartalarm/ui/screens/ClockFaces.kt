@@ -1,8 +1,17 @@
 package com.riseup.smartalarm.ui.screens
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -13,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.riseup.smartalarm.ui.motion.LocalLiquidGlassQuality
 import com.riseup.smartalarm.ui.theme.ElectricBlue
 import com.riseup.smartalarm.ui.theme.ElectricBlueBright
 import com.riseup.smartalarm.ui.theme.LocalGlassTokens
@@ -22,7 +32,8 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * 4 visually distinct analog clock faces with smooth sub-second hand interpolation.
+ * 4 visually distinct analog clock faces with smooth sub-second hand interpolation
+ * and a subtle breathing ambient halo.
  */
 @Composable
 fun AnalogClockFace(
@@ -32,6 +43,7 @@ fun AnalogClockFace(
     diameter: Dp = 248.dp
 ) {
     val tokens = LocalGlassTokens.current
+    val quality = LocalLiquidGlassQuality.current
     val smoothSecond = now.second + now.nano / 1_000_000_000f
     val smoothMinute = now.minute + smoothSecond / 60f
     val smoothHour = (now.hour % 12) + smoothMinute / 60f
@@ -44,9 +56,35 @@ fun AnalogClockFace(
     val subtleFg = if (tokens.isDark) Color(0x38FFFFFF) else Color(0x2E0F172A)
     val dialSurface = if (tokens.isDark) Color(0xFF0A0D14) else Color(0xFFFFFFFF)
 
+    val pulseTransition = rememberInfiniteTransition(label = "dial_pulse")
+    val auraAlpha by if (quality.isHighMotion) {
+        pulseTransition.animateFloat(
+            initialValue = 0.12f,
+            targetValue = 0.26f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 3_200, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "dial_aura"
+        )
+    } else {
+        remember { mutableFloatStateOf(0.16f) }
+    }
+
     Canvas(modifier = modifier.size(diameter)) {
         val center = Offset(size.width / 2f, size.height / 2f)
         val radius = size.minDimension * 0.46f
+
+        // Subtle breathing backlight under every analog face
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(tokens.accent.copy(alpha = auraAlpha), Color.Transparent),
+                center = center,
+                radius = radius * 1.16f
+            ),
+            radius = radius * 1.16f,
+            center = center
+        )
 
         when (style) {
             "swiss" -> drawClassicSwiss(center, radius, hourAngleDeg, minAngleDeg, secAngleDeg, primaryFg, subtleFg, dialSurface, tokens.accent)

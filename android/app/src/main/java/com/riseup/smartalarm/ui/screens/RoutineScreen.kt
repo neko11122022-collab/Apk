@@ -1,7 +1,18 @@
 package com.riseup.smartalarm.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,16 +32,10 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,7 +47,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -52,6 +60,13 @@ import com.riseup.smartalarm.data.preferences.UserSettings
 import com.riseup.smartalarm.domain.TimeFormatting
 import com.riseup.smartalarm.ui.components.GlassCard
 import com.riseup.smartalarm.ui.components.ScreenHeader
+import com.riseup.smartalarm.ui.motion.LiquidGlassButton
+import com.riseup.smartalarm.ui.motion.LiquidGlassIconButton
+import com.riseup.smartalarm.ui.motion.LiquidGlassSwitch
+import com.riseup.smartalarm.ui.motion.RiseUpMotion
+import com.riseup.smartalarm.ui.motion.liquidTouchPhysics
+import com.riseup.smartalarm.ui.theme.ElectricBlue
+import com.riseup.smartalarm.ui.theme.ElectricBlueBright
 import com.riseup.smartalarm.ui.theme.LocalGlassTokens
 
 @Composable
@@ -69,7 +84,11 @@ fun RoutineScreen(
 
     val completedCount = tasks.count { completedTaskIds.contains(it.id) }
     val rawProgress = if (tasks.isEmpty()) 0f else completedCount.toFloat() / tasks.size.toFloat()
-    val animatedProgress by animateFloatAsState(targetValue = rawProgress, label = "routine_progress")
+    val animatedProgress by animateFloatAsState(
+        targetValue = rawProgress,
+        animationSpec = RiseUpMotion.ProgressRing,
+        label = "routine_progress"
+    )
 
     Column(
         modifier = Modifier
@@ -82,19 +101,37 @@ fun RoutineScreen(
             subtitle = "$completedCount / ${tasks.size} completed today",
             onBack = onBack,
             trailing = {
-                FloatingActionButton(
-                    onClick = { showAddDialog = true },
-                    shape = CircleShape,
-                    containerColor = tokens.accent,
-                    contentColor = Color.White,
-                    modifier = Modifier.size(44.dp)
+                val interactionSource = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .shadow(
+                            elevation = 10.dp,
+                            shape = CircleShape,
+                            ambientColor = ElectricBlue.copy(alpha = 0.4f),
+                            spotColor = ElectricBlue.copy(alpha = 0.4f)
+                        )
+                        .liquidTouchPhysics(
+                            pressedScale = 0.87f,
+                            enableTilt = false,
+                            enableSpecular = true,
+                            enableHaptic = true,
+                            shape = CircleShape
+                        )
+                        .background(Brush.verticalGradient(listOf(ElectricBlueBright, tokens.accent)))
+                        .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null
+                        ) { showAddDialog = true },
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.add_task))
+                    Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.add_task), tint = Color.White)
                 }
             }
         )
 
-        GlassCard {
+        GlassCard(accentHighlight = true) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -106,7 +143,7 @@ fun RoutineScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "${(rawProgress * 100).toInt()}%",
+                    text = "${(animatedProgress * 100).toInt()}%",
                     style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                     color = tokens.accent
                 )
@@ -153,7 +190,20 @@ fun RoutineScreen(
             ) {
                 items(tasks, key = { it.id }) { task ->
                     val done = completedTaskIds.contains(task.id)
-                    GlassCard(onClick = { onToggleCompleted(task.id, !done) }) {
+                    val checkScale by animateFloatAsState(
+                        targetValue = if (done) 1.12f else 1f,
+                        animationSpec = RiseUpMotion.GentleBounce,
+                        label = "task_check_scale"
+                    )
+                    GlassCard(
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = tween(220),
+                            placementSpec = RiseUpMotion.PageOffset,
+                            fadeOutSpec = tween(160)
+                        ),
+                        accentHighlight = done,
+                        onClick = { onToggleCompleted(task.id, !done) }
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -167,7 +217,12 @@ fun RoutineScreen(
                                     imageVector = if (done) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
                                     contentDescription = if (done) "Completed" else "Incomplete",
                                     tint = if (done) tokens.accent else tokens.secondaryText,
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .graphicsLayer {
+                                            scaleX = checkScale
+                                            scaleY = checkScale
+                                        }
                                 )
                                 Spacer(modifier = Modifier.size(12.dp))
                                 Column {
@@ -192,7 +247,7 @@ fun RoutineScreen(
                                     }
                                 }
                             }
-                            IconButton(onClick = { onDeleteTask(task) }) {
+                            LiquidGlassIconButton(onClick = { onDeleteTask(task) }) {
                                 Icon(
                                     imageVector = Icons.Rounded.DeleteOutline,
                                     contentDescription = stringResource(R.string.delete_alarm),
@@ -214,6 +269,8 @@ fun RoutineScreen(
 
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = if (tokens.isDark) Color(0xF0121621) else Color.White,
             title = { Text(stringResource(R.string.add_task)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -230,13 +287,16 @@ fun RoutineScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(stringResource(R.string.task_reminder_time))
-                        Switch(
+                        LiquidGlassSwitch(
                             checked = reminderEnabled,
-                            onCheckedChange = { reminderEnabled = it },
-                            colors = SwitchDefaults.colors(checkedTrackColor = tokens.accent)
+                            onCheckedChange = { reminderEnabled = it }
                         )
                     }
-                    if (reminderEnabled) {
+                    AnimatedVisibility(
+                        visible = reminderEnabled,
+                        enter = expandVertically(animationSpec = tween(220)) + fadeIn(tween(200)),
+                        exit = shrinkVertically(animationSpec = tween(180)) + fadeOut(tween(150))
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -254,14 +314,16 @@ fun RoutineScreen(
                 }
             },
             confirmButton = {
-                Button(
+                LiquidGlassButton(
                     onClick = {
                         if (title.isNotBlank()) {
                             onAddTask(title, reminderEnabled, hour, minute)
                             showAddDialog = false
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = tokens.accent)
+                    isPrimary = true,
+                    shape = RoundedCornerShape(18.dp),
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
                 ) {
                     Text(stringResource(R.string.save), color = Color.White)
                 }

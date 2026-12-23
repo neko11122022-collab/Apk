@@ -1,6 +1,13 @@
 package com.riseup.smartalarm.ui.screens
 
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,18 +27,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.SliderDefaults
@@ -52,7 +54,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -60,6 +64,9 @@ import androidx.compose.ui.unit.dp
 import com.riseup.smartalarm.R
 import com.riseup.smartalarm.media.AudioWaveformExtractor
 import com.riseup.smartalarm.media.WaveformData
+import com.riseup.smartalarm.ui.motion.LiquidGlassButton
+import com.riseup.smartalarm.ui.motion.LiquidPlayPauseIcon
+import com.riseup.smartalarm.ui.motion.RiseUpMotion
 import com.riseup.smartalarm.ui.theme.ElectricBlueBright
 import com.riseup.smartalarm.ui.theme.LocalGlassTokens
 import com.riseup.smartalarm.ui.theme.StatusError
@@ -71,6 +78,10 @@ data class AudioEditorRequest(
     val isMp4Conversion: Boolean
 )
 
+/**
+ * Interactive Liquid Glass waveform editor and MP4-to-MP3 trimming sheet.
+ * Strictly visual/interaction layer — audio decoding & MP3 encoding pipelines remain unchanged.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AudioEditorSheet(
@@ -122,15 +133,30 @@ fun AudioEditorSheet(
     val startMs = (rangeStart * durationMs).toLong()
     val endMs = (rangeEnd * durationMs).toLong().coerceAtLeast(startMs + 500L).coerceAtMost(durationMs.coerceAtLeast(500L))
 
+    val rawPlayheadRatio = if (durationMs > 0L) {
+        (previewPositionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+    } else 0f
+    val smoothPlayheadRatio by animateFloatAsState(
+        targetValue = rawPlayheadRatio,
+        animationSpec = tween(durationMillis = 120),
+        label = "editor_playhead"
+    )
+    val smoothConversionProgress by animateFloatAsState(
+        targetValue = processingProgress.coerceIn(0f, 1f),
+        animationSpec = RiseUpMotion.ProgressRing,
+        label = "editor_conversion_progress"
+    )
+
     ModalBottomSheet(
         onDismissRequest = { if (!isProcessing) onDismiss() },
         sheetState = sheetState,
-        containerColor = if (tokens.isDark) Color(0xFF0E1118) else Color.White
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = if (tokens.isDark) Color(0xF210141E) else Color(0xFAFFFFFF)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 680.dp)
+                .heightIn(max = 690.dp)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
@@ -173,14 +199,22 @@ fun AudioEditorSheet(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // Real Decoded Waveform Visualization
+            // Real Decoded Waveform Visualization with Liquid Glass highlight & smooth playhead
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(128.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(if (tokens.isDark) Color(0xFF070A10) else Color(0xFFF1F5FB))
-                    .border(1.dp, tokens.cardBorder, RoundedCornerShape(20.dp))
+                    .height(134.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            colors = if (tokens.isDark) {
+                                listOf(Color(0xFF0A0F1A), Color(0xFF06080E))
+                            } else {
+                                listOf(Color(0xFFF6F9FF), Color(0xFFECF2FC))
+                            }
+                        )
+                    )
+                    .border(1.dp, tokens.cardBorder, RoundedCornerShape(22.dp))
                     .padding(horizontal = 12.dp, vertical = 14.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -213,46 +247,73 @@ fun AudioEditorSheet(
 
                     waveform != null -> {
                         val peaks = waveform!!.peaks
-                        val playheadRatio = if (durationMs > 0L) {
-                            (previewPositionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
-                        } else 0f
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             val count = peaks.size.coerceAtLeast(1)
                             val slotW = size.width / count
                             val barW = (slotW * 0.62f).coerceAtLeast(2f)
                             val midY = size.height / 2f
 
+                            val startX = rangeStart * size.width
+                            val endX = rangeEnd * size.width
+
+                            // Subtle translucent selection band
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(
+                                        tokens.accent.copy(alpha = 0.14f),
+                                        ElectricBlueBright.copy(alpha = 0.06f),
+                                        tokens.accent.copy(alpha = 0.14f)
+                                    )
+                                ),
+                                topLeft = Offset(startX, 0f),
+                                size = Size((endX - startX).coerceAtLeast(0f), size.height)
+                            )
+
                             peaks.forEachIndexed { idx, amp ->
                                 val ratio = idx.toFloat() / count.toFloat()
                                 val inRange = ratio in rangeStart..rangeEnd
-                                val barH = (amp * size.height * 0.88f).coerceAtLeast(6f)
+                                val played = isPlayingPreview && ratio <= smoothPlayheadRatio && inRange
+                                val barH = (amp * size.height * 0.86f).coerceAtLeast(6f)
+                                val barColor = when {
+                                    played -> ElectricBlueBright
+                                    inRange -> tokens.accent
+                                    else -> tokens.secondaryText.copy(alpha = 0.25f)
+                                }
                                 drawRoundRect(
-                                    color = if (inRange) tokens.accent else tokens.secondaryText.copy(alpha = 0.28f),
+                                    color = barColor,
                                     topLeft = Offset(idx * slotW + (slotW - barW) / 2f, midY - barH / 2f),
                                     size = Size(barW, barH),
                                     cornerRadius = CornerRadius(barW / 2f, barW / 2f)
                                 )
                             }
 
-                            // Selection start & end handles
-                            val startX = rangeStart * size.width
-                            val endX = rangeEnd * size.width
+                            // Glowing rounded trim boundary handles
                             drawLine(
                                 color = ElectricBlueBright,
-                                start = Offset(startX, 0f),
-                                end = Offset(startX, size.height),
-                                strokeWidth = 3.dp.toPx()
+                                start = Offset(startX, 4f),
+                                end = Offset(startX, size.height - 4f),
+                                strokeWidth = 3.2.dp.toPx(),
+                                cap = StrokeCap.Round
                             )
+                            drawCircle(color = ElectricBlueBright, radius = 4.5.dp.toPx(), center = Offset(startX, 6f))
                             drawLine(
                                 color = ElectricBlueBright,
-                                start = Offset(endX, 0f),
-                                end = Offset(endX, size.height),
-                                strokeWidth = 3.dp.toPx()
+                                start = Offset(endX, 4f),
+                                end = Offset(endX, size.height - 4f),
+                                strokeWidth = 3.2.dp.toPx(),
+                                cap = StrokeCap.Round
                             )
+                            drawCircle(color = ElectricBlueBright, radius = 4.5.dp.toPx(), center = Offset(endX, 6f))
 
-                            // Live playhead indicator while previewing
+                            // Live smooth playhead indicator while previewing
                             if (isPlayingPreview) {
-                                val playX = playheadRatio * size.width
+                                val playX = smoothPlayheadRatio * size.width
+                                drawLine(
+                                    color = Color.White.copy(alpha = 0.35f),
+                                    start = Offset(playX, 0f),
+                                    end = Offset(playX, size.height),
+                                    strokeWidth = 6.dp.toPx()
+                                )
                                 drawLine(
                                     color = Color.White,
                                     start = Offset(playX, 0f),
@@ -309,12 +370,12 @@ fun AudioEditorSheet(
                     }
                 }
 
-                // Region Preview Playback Controls
+                // Liquid Glass Region Preview Playback Controls
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OutlinedButton(
+                    LiquidGlassButton(
                         onClick = {
                             if (isPlayingPreview) {
                                 onPausePreview()
@@ -323,15 +384,13 @@ fun AudioEditorSheet(
                             }
                         },
                         enabled = !isProcessing,
+                        isPrimary = false,
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp),
                         shape = RoundedCornerShape(24.dp)
                     ) {
-                        Icon(
-                            imageVector = if (isPlayingPreview) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = null
-                        )
+                        LiquidPlayPauseIcon(isPlaying = isPlayingPreview, tint = tokens.accent)
                         Spacer(modifier = Modifier.size(6.dp))
                         Text(
                             text = if (isPlayingPreview) {
@@ -341,9 +400,10 @@ fun AudioEditorSheet(
                             }
                         )
                     }
-                    OutlinedButton(
+                    LiquidGlassButton(
                         onClick = onStopPreview,
                         enabled = !isProcessing && isPlayingPreview,
+                        isPrimary = false,
                         modifier = Modifier.height(48.dp),
                         shape = RoundedCornerShape(24.dp)
                     ) {
@@ -355,7 +415,12 @@ fun AudioEditorSheet(
                 }
             }
 
-            if (isProcessing) {
+            // Smooth expanding conversion progress panel
+            AnimatedVisibility(
+                visible = isProcessing,
+                enter = expandVertically(animationSpec = tween(220)) + fadeIn(tween(220)),
+                exit = shrinkVertically(animationSpec = tween(180)) + fadeOut(tween(150))
+            ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -367,13 +432,13 @@ fun AudioEditorSheet(
                             color = tokens.accent
                         )
                         Text(
-                            text = "${(processingProgress * 100).toInt()}%",
+                            text = "${(smoothConversionProgress * 100).toInt()}%",
                             style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                             color = tokens.accent
                         )
                     }
                     LinearProgressIndicator(
-                        progress = { processingProgress.coerceIn(0f, 1f) },
+                        progress = { smoothConversionProgress },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(6.dp)
@@ -392,7 +457,7 @@ fun AudioEditorSheet(
                 )
             }
 
-            Button(
+            LiquidGlassButton(
                 onClick = {
                     onStopPreview()
                     onSaveTrimmedMp3(
@@ -403,11 +468,10 @@ fun AudioEditorSheet(
                     )
                 },
                 enabled = !isProcessing && !isLoadingWaveform && loadError == null && waveform != null,
+                isPrimary = true,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp),
-                shape = RoundedCornerShape(27.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = tokens.accent)
+                    .height(54.dp)
             ) {
                 Text(
                     text = stringResource(R.string.save_trimmed_mp3),

@@ -1,6 +1,13 @@
 package com.riseup.smartalarm.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -11,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,7 +45,6 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -46,14 +53,20 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,6 +79,13 @@ import com.riseup.smartalarm.domain.TimeFormatting
 import com.riseup.smartalarm.domain.WorldClockCatalog
 import com.riseup.smartalarm.ui.components.GlassCard
 import com.riseup.smartalarm.ui.components.ScreenHeader
+import com.riseup.smartalarm.ui.motion.LiquidGlassIconButton
+import com.riseup.smartalarm.ui.motion.LocalHapticsEnabled
+import com.riseup.smartalarm.ui.motion.LocalLiquidGlassQuality
+import com.riseup.smartalarm.ui.motion.RiseUpMotion
+import com.riseup.smartalarm.ui.motion.RollingDigitTransition
+import com.riseup.smartalarm.ui.motion.liquidGlassLayer
+import com.riseup.smartalarm.ui.motion.liquidTouchPhysics
 import com.riseup.smartalarm.ui.theme.ElectricBlue
 import com.riseup.smartalarm.ui.theme.ElectricBlueBright
 import com.riseup.smartalarm.ui.theme.LocalGlassTokens
@@ -99,16 +119,36 @@ fun HomeClockScreen(
     onOpenSettings: () -> Unit
 ) {
     val tokens = LocalGlassTokens.current
+    val quality = LocalLiquidGlassQuality.current
+    val haptic = LocalHapticFeedback.current
+    val hapticsEnabled = LocalHapticsEnabled.current
+
     var nowInstant by remember { mutableStateOf(Instant.now()) }
     var showCitySheet by remember { mutableStateOf(false) }
 
-    // Smooth ~16fps refresh when showing analog clock faces; 1s when digital
+    // Smooth ~30fps refresh for fluid analog hands; 1s for digital
     val isAnalog = settings.clockFaceStyle != "digital"
     LaunchedEffect(isAnalog) {
         while (true) {
             nowInstant = Instant.now()
-            delay(if (isAnalog) 60L else 1_000L)
+            delay(if (isAnalog) 32L else 1_000L)
         }
+    }
+
+    // Subtle breathing glow behind the hero clock face
+    val breatheTransition = rememberInfiniteTransition(label = "clock_breathe")
+    val breatheAlpha by if (quality.isHighMotion) {
+        breatheTransition.animateFloat(
+            initialValue = 0.14f,
+            targetValue = 0.30f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 3_600, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "breathe_alpha"
+        )
+    } else {
+        remember { mutableFloatStateOf(0.18f) }
     }
 
     val deviceZone = ZoneId.systemDefault()
@@ -131,7 +171,7 @@ fun HomeClockScreen(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 20.dp),
-        contentPadding = PaddingValues(top = 10.dp, bottom = 114.dp),
+        contentPadding = PaddingValues(top = 10.dp, bottom = 116.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -139,18 +179,22 @@ fun HomeClockScreen(
                 title = stringResource(R.string.nav_clock),
                 subtitle = "${stringResource(R.string.device_timezone)}: ${deviceZone.id}",
                 trailing = {
-                    IconButton(onClick = onOpenSettings) {
+                    LiquidGlassIconButton(
+                        onClick = onOpenSettings,
+                        filled = true
+                    ) {
                         Icon(
                             imageVector = Icons.Rounded.Settings,
                             contentDescription = stringResource(R.string.settings_title),
-                            tint = MaterialTheme.colorScheme.onBackground
+                            tint = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
             )
         }
 
-        // Clock Face Selector Strip
+        // Animated Clock Face Selector Strip
         item {
             Row(
                 modifier = Modifier
@@ -160,17 +204,46 @@ fun HomeClockScreen(
             ) {
                 clockFaceOptions.forEach { option ->
                     val selected = option.id == settings.clockFaceStyle
+                    val chipBg by animateColorAsState(
+                        targetValue = if (selected) tokens.accent else tokens.cardFill,
+                        animationSpec = RiseUpMotion.SoftColor,
+                        label = "face_chip_bg"
+                    )
+                    val chipBorder by animateColorAsState(
+                        targetValue = if (selected) Color.White.copy(alpha = 0.34f) else tokens.cardBorder,
+                        animationSpec = RiseUpMotion.SoftColor,
+                        label = "face_chip_border"
+                    )
+                    val chipScale by animateFloatAsState(
+                        targetValue = if (selected) 1.04f else 1f,
+                        animationSpec = RiseUpMotion.GentleBounce,
+                        label = "face_chip_scale"
+                    )
+                    val interactionSource = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(if (selected) tokens.accent else tokens.cardFill)
-                            .border(
-                                1.dp,
-                                if (selected) tokens.accent else tokens.cardBorder,
-                                RoundedCornerShape(18.dp)
+                            .graphicsLayer {
+                                scaleX = chipScale
+                                scaleY = chipScale
+                            }
+                            .liquidTouchPhysics(
+                                pressedScale = 0.91f,
+                                enableTilt = false,
+                                enableSpecular = true,
+                                shape = RoundedCornerShape(18.dp)
                             )
-                            .clickable { onSelectClockFace(option.id) }
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                            .background(chipBg)
+                            .border(1.dp, chipBorder, RoundedCornerShape(18.dp))
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = null
+                            ) {
+                                if (!selected && hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                onSelectClockFace(option.id)
+                            }
+                            .padding(horizontal = 14.dp, vertical = 9.dp)
                     ) {
                         Text(
                             text = stringResource(option.labelRes),
@@ -184,59 +257,79 @@ fun HomeClockScreen(
             }
         }
 
-        // Hero Clock Card (Animated Digital <-> 4 Analog Clock Faces)
+        // Hero Liquid Glass Clock Card (Animated Digital <-> 4 Analog Clock Faces)
         item {
+            val heroShape = RoundedCornerShape(30.dp)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            colors = if (tokens.isDark) {
-                                listOf(Color(0xFF0E1526), Color(0xFF07090F))
-                            } else {
-                                listOf(Color(0xFFFFFFFF), Color(0xFFEEF4FF))
-                            }
-                        )
+                    .liquidTouchPhysics(
+                        pressedScale = 0.985f,
+                        enableTilt = true,
+                        enableSpecular = true,
+                        shape = heroShape
                     )
-                    .border(1.dp, tokens.cardBorder, RoundedCornerShape(28.dp))
-                    .padding(vertical = 26.dp, horizontal = 20.dp),
+                    .liquidGlassLayer(shape = heroShape, accentHighlight = true, elevated = true)
+                    .drawBehind {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    ElectricBlue.copy(alpha = breatheAlpha * if (tokens.isDark) 0.9f else 0.45f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(size.width * 0.5f, size.height * 0.44f),
+                                radius = size.minDimension * 0.65f
+                            ),
+                            radius = size.minDimension * 0.65f,
+                            center = Offset(size.width * 0.5f, size.height * 0.44f)
+                        )
+                    }
+                    .padding(vertical = 28.dp, horizontal = 20.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     AnimatedContent(
                         targetState = settings.clockFaceStyle,
                         transitionSpec = {
-                            (fadeIn(tween(260)) + scaleIn(initialScale = 0.94f, animationSpec = tween(260))) togetherWith
-                                (fadeOut(tween(180)) + scaleOut(targetScale = 0.95f, animationSpec = tween(180)))
+                            (fadeIn(tween(300, easing = FastOutSlowInEasing)) +
+                                scaleIn(initialScale = 0.90f, animationSpec = RiseUpMotion.MorphFloat)) togetherWith
+                                (fadeOut(tween(180)) + scaleOut(targetScale = 0.94f, animationSpec = tween(180)))
                         },
                         label = "clock_face_transition"
                     ) { faceStyle ->
                         if (faceStyle == "digital") {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Row(verticalAlignment = Alignment.Bottom) {
-                                    Text(
+                                    RollingDigitTransition(
                                         text = TimeFormatting.formatClock(
                                             localNow,
                                             is24Hour = settings.is24HourFormat,
                                             includeSeconds = false
-                                        ),
-                                        style = MaterialTheme.typography.displayLarge.copy(
-                                            fontSize = 72.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        color = MaterialTheme.colorScheme.onBackground
-                                    )
+                                        )
+                                    ) { timeText ->
+                                        Text(
+                                            text = timeText,
+                                            style = MaterialTheme.typography.displayLarge.copy(
+                                                fontSize = 72.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontFeatureSettings = "tnum"
+                                            ),
+                                            color = MaterialTheme.colorScheme.onBackground
+                                        )
+                                    }
                                     Spacer(modifier = Modifier.size(8.dp))
-                                    Text(
+                                    RollingDigitTransition(
                                         text = String.format(java.util.Locale.US, "%02d", localNow.second),
-                                        style = MaterialTheme.typography.headlineMedium.copy(
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        color = ElectricBlueBright,
                                         modifier = Modifier.padding(bottom = 12.dp)
-                                    )
+                                    ) { secText ->
+                                        Text(
+                                            text = secText,
+                                            style = MaterialTheme.typography.headlineMedium.copy(
+                                                fontFeatureSettings = "tnum"
+                                            ),
+                                            color = ElectricBlueBright
+                                        )
+                                    }
                                 }
                                 if (!settings.is24HourFormat) {
                                     Text(
@@ -296,9 +389,10 @@ fun HomeClockScreen(
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(42.dp)
                                 .clip(CircleShape)
-                                .background(tokens.accentSoft),
+                                .background(tokens.accentSoft)
+                                .border(1.dp, tokens.accent.copy(alpha = 0.30f), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -357,12 +451,24 @@ fun HomeClockScreen(
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
+                val addShape = RoundedCornerShape(16.dp)
+                val interactionSource = remember { MutableInteractionSource() }
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp))
+                        .liquidTouchPhysics(
+                            pressedScale = 0.92f,
+                            enableTilt = false,
+                            enableSpecular = true,
+                            enableHaptic = true,
+                            shape = addShape
+                        )
                         .background(tokens.accentSoft)
-                        .clickable { showCitySheet = true }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .border(1.dp, tokens.accent.copy(alpha = 0.30f), addShape)
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null
+                        ) { showCitySheet = true }
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
@@ -382,8 +488,8 @@ fun HomeClockScreen(
         }
 
         // Pinned Myanmar Standard Time UTC+6:30 Card
-        item {
-            GlassCard {
+        item(key = "yangon_pinned") {
+            GlassCard(accentHighlight = true) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -421,11 +527,17 @@ fun HomeClockScreen(
             }
         }
 
-        // Additional User-Selected World Clock Cities
+        // Additional User-Selected World Clock Cities with smooth appearance/removal animations
         items(pinnedCities, key = { it.id }) { city ->
             val zone = ZoneId.of(city.zoneId)
             val cityNow = nowInstant.atZone(zone)
-            GlassCard {
+            GlassCard(
+                modifier = Modifier.animateItem(
+                    fadeInSpec = tween(260),
+                    placementSpec = RiseUpMotion.PageOffset,
+                    fadeOutSpec = tween(180)
+                )
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -453,10 +565,10 @@ fun HomeClockScreen(
                             style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
                             color = MaterialTheme.colorScheme.onBackground
                         )
-                        Spacer(modifier = Modifier.size(4.dp))
-                        IconButton(
+                        Spacer(modifier = Modifier.size(6.dp))
+                        LiquidGlassIconButton(
                             onClick = { onToggleCity(city.id) },
-                            modifier = Modifier.size(32.dp)
+                            size = 32.dp
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
@@ -479,7 +591,8 @@ fun HomeClockScreen(
         ModalBottomSheet(
             onDismissRequest = { showCitySheet = false },
             sheetState = sheetState,
-            containerColor = if (tokens.isDark) Color(0xFF0E1118) else Color.White
+            shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            containerColor = if (tokens.isDark) Color(0xF210141E) else Color(0xFAFFFFFF)
         ) {
             Column(
                 modifier = Modifier
@@ -507,12 +620,34 @@ fun HomeClockScreen(
                     items(results, key = { it.id }) { city ->
                         val added = settings.selectedWorldCityIds.contains(city.id) || city.id == "yangon"
                         val zone = ZoneId.of(city.zoneId)
+                        val rowBg by animateColorAsState(
+                            targetValue = if (added) tokens.accentSoft else tokens.cardFill,
+                            animationSpec = RiseUpMotion.SoftColor,
+                            label = "city_row_bg"
+                        )
+                        val rowBorder by animateColorAsState(
+                            targetValue = if (added) tokens.accent else tokens.cardBorder,
+                            animationSpec = RiseUpMotion.SoftColor,
+                            label = "city_row_border"
+                        )
+                        val rowShape = RoundedCornerShape(16.dp)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(if (added) tokens.accentSoft else tokens.cardFill)
-                                .border(1.dp, if (added) tokens.accent else tokens.cardBorder, RoundedCornerShape(16.dp))
+                                .animateItem(
+                                    fadeInSpec = tween(180),
+                                    placementSpec = RiseUpMotion.PageOffset
+                                )
+                                .liquidTouchPhysics(
+                                    enabled = city.id != "yangon",
+                                    pressedScale = 0.965f,
+                                    enableTilt = false,
+                                    enableSpecular = true,
+                                    enableHaptic = true,
+                                    shape = rowShape
+                                )
+                                .background(rowBg)
+                                .border(1.dp, rowBorder, rowShape)
                                 .clickable(enabled = city.id != "yangon") { onToggleCity(city.id) }
                                 .padding(horizontal = 14.dp, vertical = 12.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -530,11 +665,20 @@ fun HomeClockScreen(
                                     color = tokens.secondaryText
                                 )
                             }
-                            Icon(
-                                imageVector = if (added) Icons.Rounded.Check else Icons.Rounded.Add,
-                                contentDescription = null,
-                                tint = if (added) tokens.accent else tokens.secondaryText
-                            )
+                            AnimatedContent(
+                                targetState = added,
+                                transitionSpec = {
+                                    (fadeIn(tween(160)) + scaleIn(initialScale = 0.6f, animationSpec = RiseUpMotion.GentleBounce)) togetherWith
+                                        (fadeOut(tween(100)) + scaleOut(targetScale = 0.6f))
+                                },
+                                label = "city_check_morph"
+                            ) { isAdded ->
+                                Icon(
+                                    imageVector = if (isAdded) Icons.Rounded.Check else Icons.Rounded.Add,
+                                    contentDescription = null,
+                                    tint = if (isAdded) tokens.accent else tokens.secondaryText
+                                )
+                            }
                         }
                     }
                 }
